@@ -175,7 +175,7 @@ def create(scanNum, dirPath, planC, seriesOpts={}):
         # Image plane module (pyCERR grid units are cm; DICOM uses mm)
         ds.ImagePositionPatient = [float(v) for v in sInfo.imagePositionPatient]
         ds.ImageOrientationPatient = [float(v) for v in sInfo.imageOrientationPatient]
-        ds.PixelSpacing = [float(sInfo.grid2Units) * 10, float(sInfo.grid1Units) * 10]
+        ds.PixelSpacing = [float(sInfo.grid1Units) * 10, float(sInfo.grid2Units) * 10]
         if sInfo.sliceThickness:
             ds.SliceThickness = float(sInfo.sliceThickness) * 10
 

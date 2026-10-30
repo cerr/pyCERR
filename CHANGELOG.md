@@ -445,6 +445,15 @@ fail before, pass after).
 The first-order, RTSTRUCT and `finterp3` fixes are tested in
 `tests/test_nan_safe_stats_and_exports.py`.
 
+- **DICOM `PixelSpacing` was read and written in the wrong order.** It is
+  `[between rows (y), between columns (x)]`, but `grid1Units` (delta y) was set from
+  the second value and `grid2Units` (delta x) from the first; the DICOM export swapped
+  them back. Scans with non-square pixels got a wrong grid: `getSitkImage`,
+  `Image2PhysicalTransM`, x/y coordinates and structure masks were all off, and `getScanXYZVals`
+  did not match the image. The dose transforms (`Image2PhysicalTransM`, RTDOSE export)
+  had the same swap, and `dose.importNii` swapped its x and y grid intervals. Square pixels are not
+  affected. `tests/test_pixel_spacing_order.py` checks all of this against SimpleITK.
+
 ## [2.5.1] - 2026-10-21
 
 ### Added

@@ -828,7 +828,7 @@ class Scan:
                     dcmNameScanInfoDict[dcmCerrNameMap[key]] = scanInfoDict[key]
                     if isinstance(dcmNameScanInfoDict[dcmCerrNameMap[key]], np.ndarray):
                         dcmNameScanInfoDict[dcmCerrNameMap[key]] = dcmNameScanInfoDict[dcmCerrNameMap[key]].tolist()
-            dcmNameScanInfoDict["PixelSpacing"] = [scanInfoDict['grid2Units'], scanInfoDict['grid1Units']]
+            dcmNameScanInfoDict["PixelSpacing"] = [scanInfoDict['grid1Units'], scanInfoDict['grid2Units']]
             dcmNameScanInfoList.append(dcmNameScanInfoDict)
 
         return dcmNameScanInfoList #scanInfoList
@@ -1487,8 +1487,9 @@ def parseScanInfoFields(ds, multiFrameFlg=False) -> (scn_info.ScanInfo, Dataset.
 
         scan_info = populateRealWorldFields(scan_info, ds)
 
-        scan_info.grid1Units = ds.PixelSpacing[1] / 10
-        scan_info.grid2Units = ds.PixelSpacing[0] / 10
+        # DICOM PixelSpacing is [between rows (delta y), between columns (delta x)]
+        scan_info.grid1Units = ds.PixelSpacing[0] / 10
+        scan_info.grid2Units = ds.PixelSpacing[1] / 10
         if isinstance(ds.get('SliceThickness'), (float, int)):
             scan_info.sliceThickness = ds.SliceThickness / 10
         elif isinstance(ds.get('SpacingBetweenSlices'), (float, int)):
@@ -1610,8 +1611,9 @@ def parseScanInfoFields(ds, multiFrameFlg=False) -> (scn_info.ScanInfo, Dataset.
                 elif 'SpacingBetweenSlices' in ds and isinstance(ds.SpacingBetweenSlices, (float, int)):
                     s_info.sliceThickness = ds.SpacingBetweenSlices / 10
 
-            s_info.grid1Units = PixelSpacing[1] / 10
-            s_info.grid2Units = PixelSpacing[0] / 10
+            # DICOM PixelSpacing is [between rows (delta y), between columns (delta x)]
+            s_info.grid1Units = PixelSpacing[0] / 10
+            s_info.grid2Units = PixelSpacing[1] / 10
 
             # PET Units (0054,1001) is absent from Enhanced PET Image (Units is a per-frame
             # concept there); derive the storage units from the Pixel Value Transformation
@@ -1736,8 +1738,8 @@ def parseScanInfoFromDB(scanObj, scanInfoList):
                     setattr(scanObj.scanInfo[indSlc], cerrField, scanInfoList[iFrame][fieldName])
         scanObj.scanInfo[indSlc].imageOrientationPatient = imageOri
         scanObj.scanInfo[indSlc].imagePositionPatient = imagePos
-        scanObj.scanInfo[indSlc].grid1Units = scanInfoList[iFrame]['PixelSpacing'][1]
-        scanObj.scanInfo[indSlc].grid2Units = scanInfoList[iFrame]['PixelSpacing'][0]
+        scanObj.scanInfo[indSlc].grid1Units = scanInfoList[iFrame]['PixelSpacing'][0]
+        scanObj.scanInfo[indSlc].grid2Units = scanInfoList[iFrame]['PixelSpacing'][1]
 
     return 0
 

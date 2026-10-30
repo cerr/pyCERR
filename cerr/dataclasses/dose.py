@@ -272,7 +272,7 @@ class Dose:
         """
         imgOrientation = self.imageOrientationPatient
         imagePositionPatient = self.imagePositionPatient / 10
-        spacing = [-self.verticalGridInterval, self.horizontalGridInterval]
+        spacing = [self.horizontalGridInterval, -self.verticalGridInterval]  # along a row (x), along a column (y)
 
         zV = self.zValues
         deltaDosePos = [0, 0, (zV[0] - zV[1])/10, 1]
@@ -527,8 +527,9 @@ def loadDose(file_list):
             # build image to physical units transformation matrix for dose
             ipp_cm = np.array(ipp) / 10
             vec3 = slice_normal * (doseZValuesV[1]-doseZValuesV[0])
+            # DICOM PixelSpacing is [between rows (delta y), between columns (delta x)]
             pixelSpacing = [ds.PixelSpacing[0]/10, ds.PixelSpacing[1]/10]
-            position_matrix_dose = np.hstack((np.matmul(img_ori.reshape(3, 2, order="F"), np.diag(pixelSpacing)),
+            position_matrix_dose = np.hstack((np.matmul(img_ori.reshape(3, 2, order="F"), np.diag(pixelSpacing[::-1])),
                                            np.array([[vec3[0,0], ipp_cm[0]],[vec3[1,0], ipp_cm[1]], [vec3[2,0], ipp_cm[2]]])))
             position_matrix_dose = np.vstack((position_matrix_dose, np.array([0, 0, 0, 1])))
             dose_meta.Image2PhysicalTransM = position_matrix_dose
@@ -632,8 +633,9 @@ def importNii(file_list, assocScanNum, planC):
         dose_meta.imageOrientationPatient = dcmImgOri.reshape(6, 1)
         dose_meta.imagePositionPatient = ipp * 10
 
-        dose_meta.verticalGridInterval = -pixelSpacing[0]
-        dose_meta.horizontalGridInterval = pixelSpacing[1]
+        # pixelSpacing here is SimpleITK's (x, y)
+        dose_meta.verticalGridInterval = -pixelSpacing[1]
+        dose_meta.horizontalGridInterval = pixelSpacing[0]
 
         dose_meta.sizeOfDimension1 = siz[1]
         dose_meta.sizeOfDimension2 = siz[0]
