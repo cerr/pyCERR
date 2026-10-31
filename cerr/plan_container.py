@@ -1750,6 +1750,26 @@ def importStructureMask(mask3M, assocScanNum, structName, planC, structNum=None)
     return planC
 
 
+def orientationGroup(orientation, knownOrientations, tolerance=1e-3):
+    """Index of an ImageOrientationPatient within the orientations of its series, adding it when it is new. Compared
+    with a tolerance, not rounded: values of one volume can differ by a hair, also across a rounding boundary.
+
+    Args:
+        orientation (list): the 6 direction cosines
+        knownOrientations (list): orientations seen so far in the series (appended to)
+        tolerance (float): largest difference per direction cosine within one orientation
+
+    Returns:
+        int: index in knownOrientations
+    """
+    orientation = np.asarray(orientation, dtype=float)
+    for index, known in enumerate(knownOrientations):
+        if np.allclose(orientation, known, rtol=0, atol=tolerance):
+            return index
+    knownOrientations.append(orientation)
+    return len(knownOrientations) - 1
+
+
 def parseDcmHeader(fileList):
     """This routine parses header from DICOM files in the input directory
 
@@ -1759,7 +1779,9 @@ def parseDcmHeader(fileList):
     Returns:
         pandas.DataFrame: Data frame containing header values of DICOM files. The header attributes consist of
         "PatientName","PatientID","StudyInstanceUID","SeriesInstanceUID","Modality",
-        "bValue","TemporalPosition","TriggerTime","NumSlices","FilePath"
+        "bValue","TemporalPosition","TriggerTime","NumSlices","OrientationGroup","FilePath".
+        OrientationGroup numbers the image orientations within a series (a localizer can hold several), so that
+        each becomes its own scan.
 
     """
 
@@ -1777,14 +1799,16 @@ def parseDcmHeader(fileList):
                 Tag(0x0020,0x0012)]
     tag_heading = ["PatientName","PatientID","StudyInstanceUID","SeriesInstanceUID",
                    "Modality","bValue1","bValue2","bValue3","TemporalPosition",
-                   "TriggerTime","NumSlices","EchoTime","AcquisitionNumber","FilePath"]
+                   "TriggerTime","NumSlices","EchoTime","AcquisitionNumber","OrientationGroup","FilePath"]
+    orientationTag = Tag(0x0020,0x0037)
+    seriesOrientations = {}  # SeriesInstanceUID -> the orientations seen so far
 
     img_meta = []
     #for root, _, files in os.walk(dcm_dir):
     for i,file_path in enumerate(fileList):
         #file_path = os.path.join(root, file)
         if is_dicom(file_path):
-            ds = dcmread(file_path,specific_tags=tag_list)
+            ds = dcmread(file_path,specific_tags=[*tag_list, orientationTag])
             #tag_vals = [ds[t].value if t in ds else "" for t in tag_list]
             tag_vals = []
             for t in tag_list:
@@ -1797,6 +1821,8 @@ def parseDcmHeader(fileList):
                 else:
                     val = ''
                 tag_vals.append(val)
+            orientations = seriesOrientations.setdefault(tag_vals[3], [])
+            tag_vals.append(orientationGroup(ds[orientationTag].value, orientations) if orientationTag in ds else 0)
             tag_vals.append(ds.filename)
             img_meta.append(tag_vals)
     df = pd.DataFrame(img_meta,columns=tag_heading)

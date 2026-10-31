@@ -453,6 +453,12 @@ The first-order, RTSTRUCT and `finterp3` fixes are tested in
   did not match the image. The dose transforms (`Image2PhysicalTransM`, RTDOSE export)
   had the same swap, and `dose.importNii` swapped its x and y grid intervals. Square pixels are not
   affected. `tests/test_pixel_spacing_order.py` checks all of this against SimpleITK.
+- **A single-slice scan had a slice thickness 10 times too small**, and `getSitkImage`,
+  `structure.createSitkImage` and `getScanSpacing` failed on it (`IndexError`, or `nan` for dz). The new
+  `Scan.getSliceSpacing` gives the distance between slices, from the slice thickness for one slice.
+- **A DICOM series with several image orientations no longer stops the import** with a singular
+  matrix. A localizer is such a series: each orientation now becomes its own scan. Small differences
+  between the orientation values of one volume (up to 0.001 per direction cosine) do not split it.
 
 ## [2.5.1] - 2026-10-21
 

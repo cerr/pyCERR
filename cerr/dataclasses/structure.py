@@ -1110,7 +1110,7 @@ def createSitkImage(mask3M, assocScanNum, planC):
     xV, yV, zV = planC.scan[assocScanNum].getScanXYZVals()
     dx = np.abs(xV[1] - xV[0]) * 10
     dy = np.abs(yV[1] - yV[0]) * 10
-    dz = np.abs(zV[1] - zV[0]) * 10
+    dz = planC.scan[assocScanNum].getSliceSpacing() * 10
     spacing = [dx, dy, dz]
     img_ori = planC.scan[assocScanNum].scanInfo[0].imageOrientationPatient
     slice_normal = img_ori[[1,2,0]] * img_ori[[5,3,4]] \

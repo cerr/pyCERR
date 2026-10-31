@@ -1,6 +1,6 @@
 """Regression tests for DICOM import robustness (cerr.plan_container.loadDcmDir).
 
-Covers five fixes:
+Covers these fixes:
 
 * **single-slice scans** load without the "index 1 is out of bounds" crash and
   get finite coordinate transforms (spacing derived from the slice thickness);
@@ -11,7 +11,12 @@ Covers five fixes:
 * the header table's **PatientID column holds PatientID** (0010,0020), not a
   second copy of PatientName;
 * a **path that does not exist raises** FileNotFoundError instead of returning
-  an empty PlanC.
+  an empty PlanC;
+* a **single-slice scan** has its real slice thickness and converts to
+  SimpleITK (`getSitkImage`, also for a mask), and `getScanSpacing` gives a dz;
+* a **series with several orientations** (a localizer) becomes one scan per
+  orientation instead of raising a singular matrix, while tiny differences
+  between the orientation values of one volume do not split it.
 
 Uses the bundled radiomics phantom (CT + RTSTRUCT); no network.
 """
@@ -23,9 +28,13 @@ import warnings
 
 import numpy as np
 import pydicom
+import pytest
+import SimpleITK as sitk
+from pydicom.data import DATA_ROOT
 
 from cerr import datasets
 from cerr import plan_container as pc
+from cerr.dataclasses import structure
 
 phantom_dir = os.path.join(os.path.dirname(datasets.__file__),
                            'radiomics_phantom_dicom', 'pat_1')
@@ -131,3 +140,55 @@ def test_missing_path_raises():
         assert len(pc.loadDcmDir(tmp).scan) == 0
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+# A real localizer: two slices of one series in different orientations, slice thickness 650.18 mm (pydicom's test data)
+LOCALIZER_DIR = os.path.join(DATA_ROOT, 'test_files', 'dicomdirtests', '98892001', 'CT2N')
+
+
+def test_single_slice_scan_converts_to_sitk_with_its_slice_thickness(tmp_path):
+    source = os.path.join(LOCALIZER_DIR, '6293')
+    shutil.copy(source, tmp_path)
+    scan = pc.loadDcmDir(str(tmp_path)).scan[0]
+    thickness = float(pydicom.dcmread(source, stop_before_pixels=True).SliceThickness)
+    image = scan.getSitkImage()
+    assert image.GetSize()[2] == 1
+    assert image.GetSpacing()[2] == pytest.approx(thickness)
+    assert scan.getScanSpacing()[2] == pytest.approx(thickness / 10)
+    assert np.array_equal(sitk.GetArrayFromImage(image)[0], scan.getScanArray()[:, :, 0])
+
+
+def test_single_slice_mask_converts_to_sitk(tmp_path):
+    source = os.path.join(LOCALIZER_DIR, '6293')
+    shutil.copy(source, tmp_path)
+    planC = pc.loadDcmDir(str(tmp_path))
+    scanImage = planC.scan[0].getSitkImage()
+    mask3M = np.zeros(planC.scan[0].getScanSize().astype(int), dtype=bool)
+    mask3M[2:5, 3:7, 0] = True
+    maskImage = structure.createSitkImage(mask3M, 0, planC)
+    assert maskImage.GetSize() == scanImage.GetSize()
+    assert maskImage.GetSpacing() == pytest.approx(scanImage.GetSpacing())
+    assert sitk.GetArrayFromImage(maskImage).sum() == mask3M.sum()
+
+
+def test_series_with_two_orientations_becomes_two_scans():
+    planC = pc.loadDcmDir(LOCALIZER_DIR)
+    assert len(planC.scan) == 2
+    assert len({s.scanUID for s in planC.scan}) == 2
+    for scan in planC.scan:
+        assert int(scan.getScanSize()[2]) == 1
+        assert np.isfinite(scan.cerrToDcmTransM).all()
+    orientations = {tuple(s.scanInfo[0].imageOrientationPatient) for s in planC.scan}
+    assert len(orientations) == 2
+
+
+def test_tiny_orientation_differences_keep_one_scan(tmp_path):
+    """Rounded text values can differ by a hair within one volume, also across a rounding boundary."""
+    scanFiles, _ = _classify()
+    for n, f in enumerate(scanFiles):
+        ds = pydicom.dcmread(f)
+        ds.ImageOrientationPatient = [float(v) + (n % 2) * 1e-5 for v in ds.ImageOrientationPatient]
+        ds.save_as(tmp_path / f'{n}.dcm')
+    planC = pc.loadDcmDir(str(tmp_path))
+    assert len(planC.scan) == 1
+    assert int(planC.scan[0].getScanSize()[2]) == len(scanFiles)

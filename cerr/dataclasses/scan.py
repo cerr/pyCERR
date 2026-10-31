@@ -212,7 +212,7 @@ class Scan:
         xV, yV, zV = self.getScanXYZVals()
         dx = np.abs(xV[1] - xV[0]) * 10
         dy = np.abs(yV[1] - yV[0]) * 10
-        dz = np.abs(zV[1] - zV[0]) * 10
+        dz = self.getSliceSpacing() * 10
         spacing = [dx, dy, dz]
         img_ori = self.scanInfo[0].imageOrientationPatient
         slice_normal = img_ori[[1,2,0]] * img_ori[[5,3,4]] \
@@ -350,9 +350,23 @@ class Scan:
             y_vals_v = np.flip(y_vals_v)
         dx = abs(np.median(np.diff(x_vals_v)))
         dy = abs(np.median(np.diff(y_vals_v)))
-        dz = abs(np.median(np.diff(z_vals_v)))
+        dz = abs(np.median(np.diff(z_vals_v))) if len(z_vals_v) > 1 else self.getSliceSpacing()
         spacing_v = np.array([dx, dy, dz])
         return spacing_v
+
+    def getSliceSpacing(self):
+        """ Routine to get the distance between slices in cm. A single-slice scan has no neighbouring slice:
+        the distance comes from its slice thickness (see convertDcmToCerrVirtualCoords).
+
+        Returns:
+            float: distance between slices in cm
+
+        """
+
+        _, _, zV = self.getScanXYZVals()
+        if len(zV) > 1:
+            return np.abs(zV[1] - zV[0])
+        return np.abs(self.Image2VirtualPhysicalTransM[2, 2])
 
 
     def convertDcmToCerrVirtualCoords(self):
@@ -388,11 +402,11 @@ class Scan:
             ori = info1.imageOrientationPatient
             sliceNormal = ori[[1, 2, 0]] * ori[[5, 3, 4]] \
                 - ori[[2, 0, 1]] * ori[[4, 5, 3]]
-            sliceThickness = info1.sliceThickness
+            sliceThickness = info1.sliceThickness  # cm
             if sliceThickness is None or np.isnan(sliceThickness) \
                     or sliceThickness == 0:
-                sliceThickness = 1.0  # mm fallback when (0018,0050) is absent
-            deltaPosV = sliceNormal * (sliceThickness / 10)  # cm
+                sliceThickness = 0.1  # 1 mm fallback when (0018,0050) is absent
+            deltaPosV = sliceNormal * sliceThickness  # cm
         else:
             if flipSliceOrderFlag(self): # np.all(np.sign(zDiff) < 0):
                 info1 = self.scanInfo[-1]
