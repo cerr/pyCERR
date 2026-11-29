@@ -251,10 +251,15 @@ def coxFn(paramDict, doseBinList, volHistList):
     Evaluate Cox Proportional Hazards model.
     Args:
           paramDict: Dictionary specifying baseline hazard, predictors and coefficients.
+                     An optional 'outputType' entry selects what is returned:
+                     'hazard' for the hazard, 'survival' for the probability of
+                     remaining event-free. Omitted, the actuarial probability of
+                     the event is returned.
           doseBinList: List of dose bins for input structures.
           volHistList: List of volumes corresponding to dose bins.
     Returns:
-          Actuarial probability or NTCP using Cox model.
+          Actuarial probability or NTCP using Cox model, or the hazard or
+          survival probability when 'outputType' asks for it.
     """
 
     def _calcHazard(H0, betaV, dkV):
@@ -325,8 +330,11 @@ def coxFn(paramDict, doseBinList, volHistList):
     betaV.pop(idx)
     xV.pop(idx)
 
-    if 'outputType' in paramDict and paramDict['outputType']['val'].lower() == 'hazard':
+    outType = paramDict.get('outputType', {}).get('val', '').lower()
+    if outType == 'hazard':
         prob = _calcHazard(H0, np.array(betaV), np.array(xV))
+    elif outType == 'survival':
+        prob = 1 - _calcPa(H0, np.array(betaV), np.array(xV))
     else:
         prob = _calcPa(H0, np.array(betaV), np.array(xV))
 
