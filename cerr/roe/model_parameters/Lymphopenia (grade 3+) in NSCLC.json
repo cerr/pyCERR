@@ -1,0 +1,46 @@
+{
+	"name": "Lymphopenia (grade 3+) in NSCLC",
+	"type": "OS",
+	"fractionCorrect": "No",
+	"parameters": {
+
+		"structures": {},
+
+		"outputType": {"val": "survival"},
+
+		"gradeGE3RIL": {
+					"weight": 0.405465, "val": null, "desc": {"No": 0, "Yes": 1}
+		},
+
+		"concurrentCRT": {
+					"weight": -0.494296, "val": null, "desc": {"No": 0, "Yes": 1}
+		},
+
+		"sequentialCRT": {
+					"weight": 0.104360, "val": null, "desc": {"No": 0, "Yes": 1}
+		},
+
+		"lnPTVcc": {
+					"weight": 0.542324, "val": null
+		},
+
+		"prescribedDose": {
+					"weight": -0.040822, "val": null
+		},
+
+		"baselineHazard": {
+					"weight": 1, "val": null
+		}
+	},
+	"function": "coxFn",
+	"notes": [
+		"Multivariable Cox model for overall survival in NSCLC, n = 584. Weights are ln of the published adjusted hazard ratios: grade >=3 lymphopenia 1.50, concurrent CRT 0.61, sequential CRT 1.11, ln(PTV) 1.72, prescribed dose 0.96.",
+		"coxFn returns the probability of DEATH by the horizon carried by baselineHazard; overall survival is 1 minus that.",
+		"baselineHazard is not published and must be supplied as H0(t) = -ln(S(t)) / exp(lp) for a stated reference profile. Reported medians: 22 months without grade >=3 lymphopenia, 17 with.",
+		"Chemotherapy is a 3-level category with radiotherapy alone as reference: concurrent = (1, 0), sequential = (0, 1), RT alone = (0, 0). Never set both to 1.",
+		"lnPTVcc is ln(PTV in cc); prescribedDose is in Gy, physical dose. No dose-volume predictor, so use runFromPredictors, not run().",
+		"References: Abravan et al., J Thorac Oncol 2020;doi:10.1016/j.jtho.2020.06.008, Table 2, NSCLC adjusted column."
+	],
+	"author": "Aditi Iyer (iyera@mskcc.org)",
+	"date_created": "11/29/2026"
+}
