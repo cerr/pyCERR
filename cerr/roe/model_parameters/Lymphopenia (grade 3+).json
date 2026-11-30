@@ -9,41 +9,41 @@
 
 		"structures": {
 			       "Heart": {
-					 "meanDose": {"weight": 0.028, "val": "meanDose"}
+					 "meanDose": {"weight": 0.02761, "val": "meanDose"}
 				        },
 			       "Lung": {
-					 "meanDose": {"weight": 0.046, "val": "meanDose"}
+					 "meanDose": {"weight": 0.04644, "val": "meanDose"}
 				        },
 			       "ThoracicVertebrae": {
-					 "Vx": {"weight": 1.4, "val": "Vx",
+					 "Vx": {"weight": 1.412, "val": "Vx",
 						"params": {"doseCutOff": {"val": 20},
 							   "volumeType": {"val": 1}}}
 				        }
 		},
 
 		"ageYrs": {
-					"weight": 0.019, "val": null
+					"weight": 0.01882, "val": null
 		},
 
 		"baselineALC": {
-					"weight": -0.544, "val": null
+					"weight": -0.54404, "val": null
 		},
 
 		"concurrentCRT": {
-					"weight": 0.435, "val": null, "desc": {"No": 0, "Yes": 1}
+					"weight": 0.43457, "val": null, "desc": {"No": 0, "Yes": 1}
 		},
 
 		"rtDurationDays": {
-					"weight": 0.090, "val": null
+					"weight": 0.08985, "val": null
 		},
 
 		"constant": {
-					"weight": 1, "val": -4.654
+					"weight": 1, "val": -4.65442
 		}
 	},
 	"function": "logitFn",
 	"notes": [
-		"Thoracic vertebrae V20: the published coefficient, 0.014, applies to V20 as a PERCENTAGE. pyCERR's Vx with volumeType 1 returns a fraction between 0 and 1, so the weight here is scaled by 100 to 1.4.",
+		"Thoracic vertebrae V20: published model coefficient, 0.01412, applies to V20 as a PERCENTAGE. Since pyCERR's Vx with volumeType 1 returns a fraction between 0 and 1, the weight here is scaled by 100 to 1.412.",
 		"References: Abravan et al., J Thorac Oncol 2020;doi:10.1016/j.jtho.2020.06.008, van Rossum et al., Front Oncol 2023;doi:10.3389/fonc.2023.1278723"
 	],
 	"author": "Aditi Iyer (iyera@mskcc.org)",
