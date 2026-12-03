@@ -1,0 +1,44 @@
+{
+	"name": "Lymphopenia (grade 3+) in NSCLC",
+	"type": "OS",
+	"fractionCorrect": "No",
+	"parameters": {
+
+		"structures": {},
+
+		"outputType": {"val": "survival"},
+
+		"gradeGE3RIL": {
+					"weight": 0.402684767716044, "val": null, "desc": {"No": 0, "Yes": 1}
+		},
+
+		"concurrentCRT": {
+					"weight": -0.500444445386839, "val": null, "desc": {"No": 0, "Yes": 1}
+		},
+
+		"sequentialCRT": {
+					"weight": 0.105486933788984, "val": null, "desc": {"No": 0, "Yes": 1}
+		},
+
+		"lnPTVcc": {
+					"weight": 0.542540705590224, "val": null
+		},
+
+		"prescribedDose": {
+					"weight": -0.0400977732918326, "val": null
+		},
+
+		"baselineHazard": {
+					"weight": 1, "val": null
+		}
+	},
+	"function": "coxFn",
+	"notes": [
+		"Multivariable Cox model for overall survival in NSCLC. Predicted survival S(t) is S0(t)^exp(LP).",
+		"baselineHazard is H0(t) = -ln(S0(t))",
+		"lnPTVcc is ln(PTV in cc); prescribedDose is in Gy.",
+		"References: Abravan et al., J Thorac Oncol 2020;doi:10.1016/j.jtho.2020.06.008"
+	],
+	"author": "Aditi Iyer (iyera@mskcc.org)",
+	"date_created": "11/29/2026"
+}

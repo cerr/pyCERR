@@ -114,6 +114,7 @@ _COLORS = [
 _TYPE_NTCP = "NTCP"
 _TYPE_TCP  = "TCP"
 _TYPE_BED  = "BED"
+_TYPE_OS   = "OS"    # shares the NTCP axis: both are probabilities on 0-1
 
 # Plot mode indices
 _MODE_SCALE   = 0   # NTCP/TCP vs dose scale
@@ -1024,7 +1025,7 @@ class ROEGui(QMainWindow):
                 traceback.print_exc()
                 continue
 
-            if mtype == _TYPE_NTCP:
+            if mtype in (_TYPE_NTCP, _TYPE_OS):
                 ntcp_curves.append((y, name, color, model))
             elif mtype == _TYPE_TCP:
                 tcp_curves.append((y, name, color, model))
