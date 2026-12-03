@@ -333,24 +333,26 @@ def Vx(doseBinsV, volsHistV, doseCutoff, volumeType=None):
         doseCutoff: dose cutoff in Gy.
         volumeType (int): 0: Return output volume as absolute cc (default).
                           1: Return output volume as a fraction (0 to 1) of the structure volume.
+                          2: Return output volume as a percentage (0 to 100) of the structure volume.
 
     Returns:
-        Float: Volume (absolute cc or fraction)
+        Float: Volume (absolute cc, fraction or percentage)
 
     Example:
         Volume receiving at least 20 Gy::
 
             v20cc = dvh.Vx(doseBinsV, volsHistV, 20, 0)     # absolute, cc
             v20frac = dvh.Vx(doseBinsV, volsHistV, 20, 1)   # fraction of the structure, 0-1
+            v20pct = dvh.Vx(doseBinsV, volsHistV, 20, 2)    # percent of the structure, 0-100
 
     """
 
     if isinstance(doseCutoff, dict):  # For use with ROE
-        volumeType = doseCutoff['volumeType']['val']
+        volumeType = doseCutoff['volumeType']['val'] #0: cc, 1:fraction (0-1) 2: Percent (0-100)
         doseCutoff = doseCutoff['doseCutOff']['val']
 
     if volumeType is None:
-        volumeType = 0   #Return vol in cc.
+        volumeType = 0   #By deafult, return vol in cc.
 
     # Add 0 to the beginning of volsHistV
     volsHistV = np.insert(volsHistV, 0, 0)
@@ -365,6 +367,8 @@ def Vx(doseBinsV, volsHistV, doseCutoff, volumeType=None):
 
     if volumeType == 1:
         vx = vx / cumVolsV[-1]
+    elif volumeType == 2:
+        vx = vx / cumVolsV[-1] * 100
     else:
         # warning('Vx is being calculated in absolute terms.')
         pass
@@ -395,12 +399,15 @@ def Dx(doseBinsV, volsHistV, volCutoff, volumeType=None):
     """
 
     if isinstance(volCutoff, dict):  # for use with ROE
-        volumeType = volCutoff['volType']['val']
+        if 'volType' in volCutoff:
+            raise ValueError("Dx parameter 'volType' was renamed; use 'volumeType' "
+                             "(0 for cc, 1 for percent, 2 for fraction).")
+        volumeType = volCutoff['volumeType']['val']
         volCutoff = volCutoff['volCutoff']['val']
 
-    # Check if volType variable exists
+    # Check if volumeType variable exists
     if volumeType is None:
-        # warning('Input volume assumed to be in percentage. Set volType=0 for absolute values.')
+        # warning('Input volume assumed to be in percentage. Set volumeType=0 for absolute values.')
         volumeType = 1 # in percentage
     if volumeType == 0: # convert to percentage
         volCutoff = volCutoff / np.sum(volsHistV) * 100

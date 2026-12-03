@@ -18,7 +18,7 @@
 						   "val": "Dx",
 						   "params": {
 							   "volCutoff": {"val": 0.01},
-							   "volType": {"val": 0}
+							   "volumeType": {"val": 0}
 						   }
 					   }
 				   }
