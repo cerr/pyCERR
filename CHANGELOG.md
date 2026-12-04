@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Inter-site tumor heterogeneity features `cSE`, `cluVar` and `cluDiss`**
+  (`cerr.radiomics.inter_tumor_heterogeneity.getInterTumorHeteroFeature`), ported from
+  CERR's `getInterTumorHeteroFeature.m` and `computeAffMatChars.m` (Veeraraghavan et al.,
+  bioRxiv 531046). Each site is split into sub-regions by k-means on patch-wise Haralick
+  texture and intensity; the features describe the affinity matrix of sub-region centroids
+  across sites. `randomState` seeds k-means for reproducible results.
+  `getDefaultTextureParams()` uses 5 HU bins (CERR's example uses 0.05, for normalized
+  images).
+- **Patch-wise Haralick filter** (`texture_filters.textureByPatchCombineCooccur`, image type
+  `HaralickCooccurance` in `texture_utils.processImage`), a port of CERR's
+  `textureByPatchCombineCooccur.m`, checked against a brute-force per-voxel GLCM in
+  `tests/test_inter_tumor_heterogeneity.py` and against ITK's
+  `CoocurrenceTextureFeaturesImageFilter`. It runs in a parallel numba kernel
+  (`cerr.radiomics.patch_cooccur_kernels`), fast enough for whole scans: a 512x512x100 CT
+  takes about 70 s on one core with 5x5 patches (16 s within the body) and scales with
+  cores. Maps are float32, as in CERR. `structureMask3M` (`processImage` setting
+  `RestrictToStructureMask`) computes only the voxels of a structure, such as the body from
+  `getPatientOutline`, with gray levels set by the intensities inside the structure (e.g.
+  32 levels span the tumor); patches read the structure expanded by the patch radius. `numThreads`
+  (`NumThreads`) sets the threads per call, up to `NUMBA_NUM_THREADS`.
+- **Documentation** for both: a new user-guide page, *Inter-site tumor heterogeneity
+  (cluDiss)* (`docs/user_guide/tumor_heterogeneity.rst`), describing how cluDiss is
+  computed, its parameters, reproducibility, differences from the publications and the
+  references; and a *Patch-wise Haralick maps* section in the texture filters guide.
+  The agent skill (`skills/pycerr`) lists both.
+
 ### Changed
 
 - **`SCRR` derives each parotid's stem-cell rich region from that side's own
@@ -32,6 +60,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`HaralickCooccurance` feature names used the wrong directionality.**
+  `ibsi1.createFieldNameFromParameters` indexed `['3d', '2d']` with `Directionality`
+  directly, so 2 (2D) raised an IndexError and 1 (3D) was named 2d; it now uses the
+  1: 3D / 2: 2D convention of `getDirectionOffsets`.
 - **The SCRR ellipsoid and centre shift were applied to the wrong axes.**
   Semi-axes and shifts given as `x`/`y` (left-right, anterior-posterior) were
   passed to the mask's rows and columns the other way round, and the
