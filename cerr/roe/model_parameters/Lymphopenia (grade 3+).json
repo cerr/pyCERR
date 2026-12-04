@@ -1,0 +1,50 @@
+{
+	"name": "Lymphopenia (grade 3+)",
+	"type": "NTCP",
+	"stdFractionSize": 2,
+	"fractionCorrect": "Yes",
+	"correctionType": "frxsize",
+	"abRatio": 10,
+	"parameters": {
+
+		"structures": {
+			       "Heart": {
+					 "meanDose": {"weight": 0.02761, "val": "meanDose"}
+				        },
+			       "Lung": {
+					 "meanDose": {"weight": 0.04644, "val": "meanDose"}
+				        },
+			       "ThoracicVertebrae": {
+					 "Vx": {"weight": 0.01412, "val": "Vx",
+						"params": {"doseCutOff": {"val": 20},
+							   "volumeType": {"val": 2}}}
+				        }
+		},
+
+		"ageYrs": {
+					"weight": 0.01882, "val": null
+		},
+
+		"baselineALC": {
+					"weight": -0.54404, "val": null
+		},
+
+		"concurrentCRT": {
+					"weight": 0.43457, "val": null, "desc": {"No": 0, "Yes": 1}
+		},
+
+		"rtDurationDays": {
+					"weight": 0.08985, "val": null
+		},
+
+		"constant": {
+					"weight": 1, "val": -4.65442
+		}
+	},
+	"function": "logitFn",
+	"notes": [
+		"References: Abravan et al., J Thorac Oncol 2020;doi:10.1016/j.jtho.2020.06.008, van Rossum et al., Front Oncol 2023;doi:10.3389/fonc.2023.1278723"
+	],
+	"author": "Aditi Iyer (iyera@mskcc.org)",
+	"date_created": "11/29/2026"
+}

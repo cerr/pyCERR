@@ -13,7 +13,7 @@
 								"weight": 0.0774,
 								"val": "Dx",
 								"params": {
-					   				   	  	"volCutoff": {"val": 3}, "volType": {"val": 0}}
+					   				   	  	"volCutoff": {"val": 3}, "volumeType": {"val": 0}}
                           		  }
 
                           	}

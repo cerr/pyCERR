@@ -1,0 +1,44 @@
+{
+	"name": "Lymphopenia (grade 3+) in SCLC",
+	"type": "OS",
+	"fractionCorrect": "No",
+	"parameters": {
+
+		"structures": {},
+
+		"outputType": {"val": "survival"},
+
+		"gradeGE3RIL": {
+					"weight": 0.256671044592414, "val": null, "desc": {"No": 0, "Yes": 1}
+		},
+
+		"concurrentCRT": {
+					"weight": -0.785797642052704, "val": null, "desc": {"No": 0, "Yes": 1}
+		},
+
+		"sequentialCRT": {
+					"weight": 0.147013493314919, "val": null, "desc": {"No": 0, "Yes": 1}
+		},
+
+		"lnPTVcc": {
+					"weight": 0.821984787147034, "val": null
+		},
+
+		"prescribedDose": {
+					"weight": 0.012174249728293, "val": null
+		},
+
+		"baselineHazard": {
+					"weight": 1, "val": null
+		}
+	},
+	"function": "coxFn",
+	"notes": [
+		"Multivariable Cox model for overall survival in SCLC. Predicted survival S(t) S0(t)^exp(LP).",
+		"baselineHazard is H0(t) = -ln(S0(t))",
+		"lnPTVcc is ln(PTV in cc); prescribedDose is in Gy.",
+		"References: Abravan et al., J Thorac Oncol 2020;doi:10.1016/j.jtho.2020.06.008"
+	],
+	"author": "Aditi Iyer (iyera@mskcc.org)",
+	"date_created": "11/29/2026"
+}
