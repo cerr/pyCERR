@@ -95,16 +95,17 @@ def processImage(filterType, scan3M, mask3M, paramS):
         paddingV = None
 
         if 'Radius_mm' in paramS.keys():
-            radius = np.array([paramS['Radius_mm'],paramS['Radius_mm']])
+            # Kernel half-size in mm -> voxels: rows use dy, columns use dx
+            radius = np.array([paramS['Radius_mm'] / voxelSizV[1],
+                               paramS['Radius_mm'] / voxelSizV[0]])
         if 'Padding' in paramS.keys():
             paddingV = paramS['Padding']['Size']
 
         if filterType == 'gabor':
+            aggS = {}
             if 'OrientationAggregation' in paramS.keys():
-                aggS = {'OrientationAggregation': paramS['OrientationAggregation']}
-                outS, __ = texture_filters.gaborFilter(scan3M, sigma, wavelength, gamma, thetaV, aggS, radius, paddingV)
-            else:
-                outS, __ = texture_filters.gaborFilter(scan3M, sigma, wavelength, gamma, thetaV, radius, paddingV)
+                aggS['OrientationAggregation'] = paramS['OrientationAggregation']
+            outS, __ = texture_filters.gaborFilter(scan3M, sigma, wavelength, gamma, thetaV, aggS, radius, paddingV)
         elif filterType == 'gabor3d':
             aggS = {'PlaneAggregation': paramS['PlaneAggregation']}
             if 'OrientationAggregation' in paramS.keys():

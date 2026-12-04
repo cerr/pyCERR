@@ -92,14 +92,15 @@ def getRadiomicsSettings(paramS):
     maxClipIntensity = None
     offsetsM = []
 
-    if 'offsetForEnergy' in paramS['settings']['firstOrder']:
-        firstOrderOffsetEnergy = np.double(paramS['settings']['firstOrder']['offsetForEnergy'])
-    if 'binWidthEntropy' in paramS['settings']['firstOrder'] \
-        and isinstance(paramS['settings']['firstOrder']['binWidthEntropy'], (int, float)):
-        firstOrderEntropyBinWidth = paramS['settings']['firstOrder']['binWidthEntropy']
-    if 'binNumEntropy' in paramS['settings']['firstOrder'] \
-        and isinstance(paramS['settings']['firstOrder']['binNumEntropy'], (int, float)):
-        firstOrderEntropyBinNum = paramS['settings']['firstOrder']['binNumEntropy']
+    firstOrderSettingS = paramS['settings'].get('firstOrder', {})   # optional block
+    if 'offsetForEnergy' in firstOrderSettingS:
+        firstOrderOffsetEnergy = np.double(firstOrderSettingS['offsetForEnergy'])
+    if 'binWidthEntropy' in firstOrderSettingS \
+        and isinstance(firstOrderSettingS['binWidthEntropy'], (int, float)):
+        firstOrderEntropyBinWidth = firstOrderSettingS['binWidthEntropy']
+    if 'binNumEntropy' in firstOrderSettingS \
+        and isinstance(firstOrderSettingS['binNumEntropy'], (int, float)):
+        firstOrderEntropyBinNum = firstOrderSettingS['binNumEntropy']
     if 'texture' in paramS['settings'] and paramS['settings']['texture'] != {}:
         if 'gtdm' in paramS['featureClass'] :
             patch_radius = paramS['settings']['texture']['patchRadiusVox']
@@ -373,7 +374,7 @@ def computeScalarFeatures(scanNum, structNum, settingsFile, planC):
 
 
     # Get orientation of row, col, slc to calculate shape features
-    rowColSlcOri = planC.scan[0].getScanOrientation()
+    rowColSlcOri = planC.scan[scanNum].getScanOrientation()
 
     # Loop over image filters
     featDictAllTypes = diagS
@@ -709,10 +710,8 @@ def createFlatFeatureDict(featDict, imageType, avgType, directionality, mapToIBS
                 if avgString == 'avg':
                     flatFeatDict[featStr + '_StdDev'] = np.std(item[1], ddof=1)
                 else:
-                    if isinstance(item[1], (int,float,np.number)):
-                        flatFeatDict[featStr + '_StdDev'] = item[1]
-                    else:
-                        flatFeatDict[featStr + '_StdDev'] = item[1][0]
+                    # One merged matrix, so one value: no spread over directions
+                    flatFeatDict[featStr + '_StdDev'] = 0.0
                 flatFeatDict[featStr + '_Min'] = np.min(item[1])
                 flatFeatDict[featStr + '_Max'] = np.max(item[1])
             else:

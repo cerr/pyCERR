@@ -26,7 +26,10 @@ def meanFilter(scan3M, kernelSize, absFlag=False):
 
     """
 
-    # Generate mean filter kernel
+    # Generate mean filter kernel; [r, c] or [r, c, 0] filters each slice in 2D
+    kernelSize = [int(k) for k in kernelSize]
+    if len(kernelSize) == 3 and kernelSize[2] == 0:
+        kernelSize = kernelSize[:2]
     filt3M = np.ones(kernelSize, like=scan3M)
     filt3M = filt3M / np.sum(filt3M)
 
@@ -35,9 +38,9 @@ def meanFilter(scan3M, kernelSize, absFlag=False):
         scan3M = np.abs(scan3M)
 
     # Generate filter response
-    if len(kernelSize) == 3 and kernelSize[2] != 0:  # 3d
+    if len(kernelSize) == 3:  # 3d
         out3M = convolve(scan3M, filt3M, mode='same')
-    elif len(kernelSize) == 2 or kernelSize[2] == 0:  # 2d
+    else:  # 2d
         out3M = np.empty_like(scan3M)
         for slc in range(scan3M.shape[2]):
             out3M[:, :, slc] = convolve2d(scan3M[:, :, slc],\
@@ -177,6 +180,8 @@ def gaborFilter(scan3M, sigma, wavelength, gamma, thetaV,\
 
     # Check for user-input radius
     scanSizeV = np.shape(scan3M)
+    if paddingV is None:
+        paddingV = [0, 0]
     if radius is None:
         # Otherwise, use default suggestion (IBSI)
         inPlaneSizeV = np.array(scanSizeV[:2]) - 2 * np.array(paddingV[:2])
@@ -233,25 +238,25 @@ def gaborFilter(scan3M, sigma, wavelength, gamma, thetaV,\
 
     # Aggregate responses across orientations
     gaborThetas = dict()
-    if len(thetaV) > 1:
-        if 'OrientationAggregation' in aggS:
-            gaborThetas4M = [filt_response3M for theta,\
-                             filt_response3M in outS.items()]
-            aggMethod = aggS['OrientationAggregation']
-            if aggMethod == 'average':
-                gaborAggThetaS3M = np.mean(gaborThetas4M, axis=0)
-            elif aggMethod == 'max':
-                gaborAggThetaS3M = np.max(gaborThetas4M, axis=0)
-            elif aggMethod == 'std':
-                gaborAggThetaS3M = np.std(gaborThetas4M, axis=0)
-
-            angleStr = '_'.join(map(lambda x: str(x).replace('.', 'p').replace('-', 'M'), thetaV))
-            fieldName = f'gabor_{angleStr}_{aggMethod}'
-            # if len(fieldName) > 39:
-            #    fieldName = fieldName[:39]
-            gaborThetas[fieldName] = gaborAggThetaS3M
-            fieldName = [fieldName]
+    if aggS is None:
+        aggS = {}
+    if len(thetaV) > 1 and 'OrientationAggregation' in aggS:
+        gaborThetas4M = [filt_response3M for theta, filt_response3M in outS.items()]
+        aggMethod = aggS['OrientationAggregation']
+        if aggMethod == 'average':
+            gaborAggThetaS3M = np.mean(gaborThetas4M, axis=0)
+        elif aggMethod == 'max':
+            gaborAggThetaS3M = np.max(gaborThetas4M, axis=0)
+        elif aggMethod == 'std':
+            gaborAggThetaS3M = np.std(gaborThetas4M, axis=0)
+        else:
+            raise ValueError(f"Invalid OrientationAggregation '{aggMethod}'. "
+                             "Use 'average', 'max' or 'std'.")
+        angleStr = '_'.join(map(lambda x: str(x).replace('.', 'p').replace('-', 'M'), thetaV))
+        fieldName = f'gabor_{angleStr}_{aggMethod}'
+        gaborThetas[fieldName] = gaborAggThetaS3M
     else:
+        # One orientation, or no aggregation requested: one map per orientation
         gaborThetas = outS
 
     # Return results as n-d arrays/dicts for single/multiple input orientations
@@ -295,6 +300,8 @@ def gaborFilter3d(scan3M, sigma, wavelength, gamma, thetaV,\
 
     # Check for user-input radius
     scanSizeV = np.shape(scan3M)
+    if paddingV is None:
+        paddingV = [0, 0]
     if radius is None:
         # Otherwise, use default suggestion (IBSI)
         inPlaneSizeV = np.array(scanSizeV[:2]) - 2 * np.array(paddingV[:2])
@@ -399,7 +406,12 @@ def getLawsMasks(direction='all', filterType='all', normFlag=False):
         lawsMasks (dict): Laws kernels for specified filter types and directions.
     """
 
-    filterType = filterType.upper()
+    direction = str(direction).lower()
+    filterType = str(filterType)
+    if filterType.lower() == 'all':
+        filterType = 'all'
+    else:
+        filterType = filterType.upper()
 
     # Define 1-D filter kernels
     L3 = np.array([1, 2, 1], dtype=np.double)
@@ -424,13 +436,18 @@ def getLawsMasks(direction='all', filterType='all', normFlag=False):
     lawsMasks = {}
 
     if filterType not in ['3', '5', 'all']:
-        f1 = eval(filterType[0:2])
-        f2 = eval(filterType[2:4])
+        # A named kernel, e.g. 'E5L5' (2D) or 'E5L5S5' (3D)
+        kernelsS = {'L3': L3, 'E3': E3, 'S3': S3,
+                    'L5': L5, 'E5': E5, 'S5': S5, 'R5': R5, 'W5': W5}
+        partsC = [filterType[i:i + 2] for i in range(0, len(filterType), 2)]
+        if len(filterType) not in (4, 6) or any(part not in kernelsS for part in partsC):
+            raise ValueError(f"Invalid Laws kernel '{filterType}'. Use '3', '5', 'all', or a name "
+                             "such as 'E5L5' (2D) or 'E5L5S5' (3D) built from L3, E3, S3, L5, E5, "
+                             "S5, R5 and W5.")
         if len(filterType) == 4:  # 2d
-            lawsMasks[filterType] = np.outer(f2, f1)
-        elif len(filterType) == 6:
-            f3 = eval(filterType[4:6])
-            lawsMasks[filterType] = get3dLawsMask(f1, f2, f3)
+            lawsMasks[filterType] = np.outer(kernelsS[partsC[1]], kernelsS[partsC[0]])
+        else:
+            lawsMasks[filterType] = get3dLawsMask(*[kernelsS[part] for part in partsC])
     else:
         if filterType in ['3', 'all'] and direction in ['2d', 'all']:
             # 2-d (length 3)
@@ -445,7 +462,7 @@ def getLawsMasks(direction='all', filterType='all', normFlag=False):
             lawsMasks['S3L3'] = np.outer(S3, L3)
             lawsMasks['S3E3'] = np.outer(S3, E3)
 
-        if type in ['5', 'all'] and direction in ['2d', 'all']:
+        if filterType in ['5', 'all'] and direction in ['2d', 'all']:
             # 2-d (length 5)
             lawsMasks['L5L5'] = np.outer(L5, L5)
             lawsMasks['L5E5'] = np.outer(L5, E5)
@@ -477,7 +494,7 @@ def getLawsMasks(direction='all', filterType='all', normFlag=False):
             lawsMasks['W5L5'] = np.outer(W5, L5)
             lawsMasks['W5E5'] = np.outer(W5, E5)
 
-        if type in ['3', 'all'] and direction in ['3d', 'all']:
+        if filterType in ['3', 'all'] and direction in ['3d', 'all']:
             # 3-d (length 3)
             lawsMasks['E3E3E3'] = get3dLawsMask(E3, E3, E3)
             lawsMasks['E3E3L3'] = get3dLawsMask(E3, E3, L3)
@@ -507,7 +524,7 @@ def getLawsMasks(direction='all', filterType='all', normFlag=False):
             lawsMasks['S3S3L3'] = get3dLawsMask(S3, S3, L3)
             lawsMasks['S3S3S3'] = get3dLawsMask(S3, S3, S3)
 
-        if type in ['5', 'all'] and direction in ['3d', 'all']:
+        if filterType in ['5', 'all'] and direction in ['3d', 'all']:
             # 3-d (Length 5)
             lawsMasks['L5L5L5'] = get3dLawsMask(L5, L5, L5)
             lawsMasks['L5L5E5'] = get3dLawsMask(L5, L5, E5)

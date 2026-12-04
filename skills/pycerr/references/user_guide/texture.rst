@@ -55,7 +55,9 @@ its parameters. The table gives the parameters used for the figure.
      - Responds to
    * - ``Mean``
      - ``"KernelSize": [5, 5, 5]``
-     - Local average; a smoothed image.
+     - Local average; a smoothed image. ``[5, 5]`` or ``[5, 5, 0]`` filters
+       each slice in 2D. ``"Absolute": "yes"`` averages absolute
+       values.
    * - ``Sobel``
      - none
      - In-plane gradient, slice by slice. Returns two maps, ``SobelMag``
@@ -63,31 +65,51 @@ its parameters. The table gives the parameters used for the figure.
    * - ``LoG``
      - ``"Sigma_mm": [3, 3, 3], "CutOff_mm": [12, 12, 12]``
      - Blobs and edges at the scale ``Sigma_mm`` (Laplacian of Gaussian).
-       ``CutOff_mm`` sets the kernel extent, usually 4 σ.
+       ``CutOff_mm`` sets the kernel extent, usually 4 σ. Both are given per
+       axis, in mm.
    * - ``Laws``
      - ``"Direction": "3d", "Type": "E5L5S5", "Normalize": "yes"``
      - Laws' kernels: one 1D kernel per axis, chosen from L (level), E (edge),
-       S (spot), W (wave) and R (ripple), of length 3 or 5.
+       S (spot), W (wave) and R (ripple), of length 3 or 5. ``Type`` names
+       the kernel: 6 characters in 3D (``"E5L5S5"``), 4 in 2D (``"E5L5"``,
+       with ``"Direction": "2d"``). ``"Normalize": "yes"`` scales each 1D
+       kernel to unit length, as IBSI specifies. ``"3"``, ``"5"`` or
+       ``"all"`` instead of a name returns every kernel of that length, one
+       map each.
    * - ``LawsEnergy``, ``RotationInvariantLawsEnergy``
      - Laws parameters plus ``"EnergyKernelSize": [7, 7, 7]``,
        ``"EnergyPadMethod"``, ``"EnergyPadSize"``
-     - Local energy (mean absolute response) of a Laws filter.
+     - Local energy (mean absolute response) of a Laws filter over
+       ``EnergyKernelSize`` voxels; the response is padded with
+       ``EnergyPadMethod`` (a ``padding`` method) by ``EnergyPadSize`` first.
    * - ``Gabor``, ``Gabor3d``
      - ``"Sigma_mm": 2.1, "Wavlength_mm": 1.4, "SpatialAspectRatio": 1.5,
        "Orientation": [60, ..., 360], "OrientationAggregation": "average"``
-     - Periodic patterns of a given wavelength and orientation in-plane;
-       ``Gabor3d`` also filters in the sagittal and coronal planes.
+     - Periodic patterns of a given wavelength and orientation, in the axial
+       plane; the map is the modulus of the response. ``Orientation`` is in
+       degrees; ``OrientationAggregation`` (``"average"``, ``"max"`` or
+       ``"std"``) pools them, and without it there is one map per
+       orientation. ``"Radius_mm"`` sets the kernel's half-size in mm; by
+       default the kernel spans the slice.
+       ``Gabor3d`` also filters the sagittal and coronal planes and pools
+       the planes with ``"PlaneAggregation"`` (``"average"``, ``"max"`` or
+       ``"std"``).
    * - ``Wavelets``
      - ``"Wavelets": "db", "Index": "2", "Direction": "LHL", "Level": 1``
      - One sub-band of an undecimated wavelet transform: low (L) or high (H)
-       pass along each axis. ``"Level"`` sets the decomposition level; each
-       level doubles the scale.
+       pass along each axis. ``Wavelets`` is the family (``haar``, ``db``,
+       ``sym``, ``coif``, ``bior``, ``rbio``) and ``Index`` its order
+       (``"2"`` gives ``db2``; none for ``haar``). Three letters in
+       ``Direction`` filter in 3D, two (``"HL"``) each slice in 2D, and
+       ``"All"`` returns every sub-band. ``"Level"`` sets the decomposition
+       level; each level doubles the scale.
    * - ``RotationInvariant…``
      - The base filter's parameters plus
        ``"RotationInvariance": {"Dim": "3D", "AggregationMethod": "max"}``
-     - The response pooled over 24 rotations (``"Dim": "3D"``) or 4 in-plane
-       rotations (``"2D"``), with ``max`` or ``avg``. Available for Laws,
-       Laws energy and wavelets.
+     - The response pooled over rotations of the image: 4 in-plane rotations
+       with ``"Dim": "2D"``; with ``"3D"``, 24 rotations for Laws and 8 for
+       wavelets. ``AggregationMethod`` is ``"avg"``, ``"max"`` or ``"std"``.
+       Available for Laws, Laws energy and wavelets.
    * - ``HaralickCooccurance``
      - ``"Type": "all", "Directionality": 2, "NumLevels": 32,
        "PatchSize": [2, 2, 0]``
@@ -110,9 +132,16 @@ block sets how the scan is extended before filtering and how far:
    "settings": {"padding": {"method": "mirror", "size": [6, 6, 6]}}
 
 ``method`` is ``padzeros``, ``nearest``, ``periodic``, ``mirror`` or
-``expand`` (use real neighbouring voxels where the scan has them). Without a
+``expand`` (use real neighbouring voxels where the scan has them). ``size`` is
+in voxels, ``[rows, cols, slices]``; two values pad rows and columns only.
+``"cropToMask": "yes"`` inside the block crops to the structure before
+padding, and ``"method": "none"`` pads nothing. Without a
 ``padding`` block, ``cropToMask`` crops to the structure plus a margin, as in
 the sample files.
+
+The other preprocessing settings, such as ``resample`` and ``cropToMask``,
+apply to response maps as they do to features; the :doc:`radiomics` guide
+lists every key under "The settings file".
 
 Settings files to start from
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -344,7 +373,9 @@ Features from filtered images
 
 Adding a filter to ``imageType`` in a radiomics settings file computes the
 requested features from the response map inside the structure (IBSI-2 phase
-2):
+2). A filter can take a list of parameter sets to extract features for
+each. Each set must give one map, so select a single orientation, sub-band,
+kernel or feature where a filter could return several:
 
 .. code-block:: json
 

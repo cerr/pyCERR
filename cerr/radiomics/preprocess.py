@@ -679,17 +679,14 @@ def preProcessForRadiomics(scanNum, structNum, paramS, planC):
 
 
     # Pad scan as required for convolutional filtering
-    filtPadMethod = 'mirror'
-    filtPadSizeV = [3,3,3]
-    cropFlag = False
-    if 'padding' in paramS['settings']:
-        if 'method' in paramS['settings']['padding'] and paramS['settings']['padding']['method'].lower()!='none':
-            filtPadMethod = paramS['settings']['padding']['method']
-            filtPadSizeV = paramS['settings']['padding']['size']
-            if len(filtPadSizeV)==2:
-                filtPadSizeV = [filtPadSizeV,0]
-            if 'cropToMask' in paramS["settings"]['padding']:
-                cropFlag = paramS["settings"]['padding']['cropToMask'].lower() == 'yes'
+    # Padding for filters; a missing block or "method": "none" means no padding
+    padSettingS = paramS['settings'].get('padding', {})
+    filtPadMethod = str(padSettingS.get('method', 'none'))
+    if filtPadMethod.lower() != 'none':
+        filtPadSizeV = list(padSettingS['size'])
+        if len(filtPadSizeV) == 2:          # [rows, cols]: no padding across slices
+            filtPadSizeV = filtPadSizeV + [0]
+        cropFlag = str(padSettingS.get('cropToMask', 'no')).lower() == 'yes'
 
         #cropFlag = False
         [volToEval,maskBoundingBox3M,outLimitsV] = padScan(resampScanBounds3M,\

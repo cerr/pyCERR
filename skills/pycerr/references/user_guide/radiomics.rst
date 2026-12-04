@@ -64,6 +64,35 @@ features that records the directionality and how directions were aggregated:
    original_glcm_jointEntropy_3D_avg
    original_glszm_smallAreaEmphasis_3D
 
+.. list-table::
+   :header-rows: 1
+   :widths: 22 78
+
+   * - Classes
+     - Key pattern
+   * - ``shape``, ``firstOrder``
+     - ``<imageType>_<class>_<feature>``
+   * - ``glcm``, ``glrlm``
+     - ``<imageType>_<class>_<feature>_<dir>_<agg>``, plus the same key
+       ending ``_Median``, ``_StdDev``, ``_Min`` and ``_Max`` instead of
+       ``_<agg>``. ``<dir>`` is ``3D`` or ``2_5D`` (``"directionality":
+       "2D"``). ``<agg>`` is ``avg``, the mean over directions, with
+       ``"avgType": "feature"``, or ``comb``, the value from the merged
+       matrix, with ``"avgType": "texture"``. With ``"texture"`` there is
+       only one value, so use the ``_comb`` key; ``_StdDev`` is then 0.
+   * - ``glszm``, ``gldm``, ``gtdm``
+     - ``<imageType>_<class>_<feature>_<dir>``. For ``gldm`` and ``gtdm`` the
+       suffix only echoes ``directionality``; their neighbourhood is set by
+       ``patchRadiusVox``.
+
+``<imageType>`` is ``original`` for the scan itself, or a name built from a
+filter and its parameters (see "Features from filtered images" in
+:doc:`texture`). With ``"mapFeaturenamesToIBSI": "yes"`` in ``settings``, the
+class and feature names follow the IBSI reference manual instead, for
+example ``original_morph_pca_maj_axis``, ``original_stat_min``,
+``original_cm_energy_3D_avg`` and ``original_ngt_coarseness_3D``; the
+diagnostic keys become ``diag_n_voxel`` and so on.
+
 Shape features are in millimetres: ``original_shape_volume`` is 357,627
 mm\ :sup:`3` for this structure, or 357.6 cc.
 
@@ -128,13 +157,81 @@ The GLCM and GLRLM are computed per direction. With ``"avgType":
 minimum and maximum over directions, which is why those two classes return
 the most values.
 
+Features in each class
+~~~~~~~~~~~~~~~~~~~~~~
+
+Every feature of a listed class is computed. These are the ``<feature>``
+parts of the keys:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 86
+
+   * - Class
+     - Features
+   * - ``shape``
+     - ``majorAxis``, ``minorAxis``, ``leastAxis``, ``flatness``,
+       ``elongation``, ``max2dDiameterAxialPlane``,
+       ``max2dDiameterSagittalPlane``, ``max2dDiameterCoronalPlane``,
+       ``surfArea``, ``max3dDiameter``, ``volume``, ``filledVolume``,
+       ``volumeDensityAABB``, ``Compactness1``, ``Compactness2``,
+       ``spherDisprop``, ``sphericity``, ``surfToVolRatio`` (18)
+   * - ``firstOrder``
+     - ``min``, ``max``, ``mean``, ``range``, ``std``, ``var``, ``median``,
+       ``skewness``, ``kurtosis``, ``entropy``, ``rms``, ``energy``,
+       ``totalEnergy``, ``meanAbsDev``, ``medianAbsDev``, ``P10``, ``P90``,
+       ``robustMeanAbsDev``, ``robustMedianAbsDev``, ``interQuartileRange``,
+       ``coeffDispersion``, ``coeffVariation`` (22)
+   * - ``glcm``
+     - ``energy``, ``jointEntropy``, ``jointMax``, ``jointAvg``,
+       ``jointVar``, ``sumAvg``, ``sumVar``, ``sumEntropy``, ``contrast``,
+       ``invDiffMom``, ``invDiffMomNorm``, ``invDiff``, ``invDiffNorm``,
+       ``invVar``, ``dissimilarity``, ``diffEntropy``, ``diffVar``,
+       ``diffAvg``, ``corr``, ``clustTendency``, ``clustShade``,
+       ``clustPromin``, ``haralickCorr``, ``autoCorr``, ``firstInfCorr``,
+       ``secondInfCorr`` (26, each with five statistics)
+   * - ``glrlm``
+     - ``shortRunEmphasis``, ``longRunEmphasis``, ``grayLevelNonUniformity``,
+       ``grayLevelNonUniformityNorm``, ``runLengthNonUniformity``,
+       ``runLengthNonUniformityNorm``, ``runPercentage``,
+       ``lowGrayLevelRunEmphasis``, ``highGrayLevelRunEmphasis``,
+       ``shortRunLowGrayLevelEmphasis``, ``shortRunHighGrayLevelEmphasis``,
+       ``longRunLowGrayLevelEmphasis``, ``longRunHighGrayLevelEmphasis``,
+       ``grayLevelVariance``, ``runLengthVariance``, ``runEntropy`` (16, each
+       with five statistics)
+   * - ``glszm``
+     - ``smallAreaEmphasis``, ``largeAreaEmphasis``,
+       ``grayLevelNonUniformity``, ``grayLevelNonUniformityNorm``,
+       ``sizeZoneNonUniformity``, ``sizeZoneNonUniformityNorm``,
+       ``zonePercentage``, ``lowGrayLevelZoneEmphasis``,
+       ``highGrayLevelZoneEmphasis``, ``smallAreaLowGrayLevelEmphasis``,
+       ``largeAreaHighGrayLevelEmphasis``, ``smallAreaHighGrayLevelEmphasis``,
+       ``largeAreaLowGrayLevelEmphasis``, ``grayLevelVariance``,
+       ``sizeZoneVariance``, ``zoneEntropy`` (16)
+   * - ``gldm``
+     - ``lowDependenceEmphasis``, ``highDependenceEmphasis``,
+       ``lowGrayLevelCountEmphasis``, ``highGrayLevelCountEmphasis``,
+       ``lowDependenceLowGrayLevelEmphasis``,
+       ``lowDependenceHighGrayLevelEmphasis``,
+       ``highDependenceLowGrayLevelEmphasis``,
+       ``highDependenceHighGrayLevelEmphasis``, ``grayLevelNonUniformity``,
+       ``grayLevelNonUniformityNorm``, ``dependenceCountNonuniformity``,
+       ``dependenceCountNonuniformityNorm``, ``dependenceCountPercentage``,
+       ``grayLevelVariance``, ``dependenceCountVariance``,
+       ``dependenceCountEntropy``, ``dependenceCountEnergy`` (17)
+   * - ``gtdm``
+     - ``coarseness``, ``contrast``, ``busyness``, ``complexity``,
+       ``strength`` (5)
+
+With all seven classes this gives 288 features, plus the 5 diagnostic values
+of ``diagDict``, which are also added to ``featDict``.
+
 The settings file
 ~~~~~~~~~~~~~~~~~
 
 .. code-block:: json
 
    {
-     "structures": ["tumor"],
      "imageType": {"Original": {}},
      "settings": {
        "resample": {"resolutionXCm": 0.1, "resolutionYCm": 0.1, "resolutionZCm": 0,
@@ -157,46 +254,199 @@ The settings file
      }
    }
 
+The file has three parts: ``imageType`` (which images to extract from),
+``settings`` (how to prepare them) and ``featureClass`` (what to compute).
+Every key is described below. Keys are case-sensitive.
+
+The steps run in this order: crop to the structure (``cropToMask``),
+resample, pad for filtering (``padding``), re-segment by intensity, apply
+each filter in ``imageType``, then discretize grey levels and compute the
+features of each class.
+
+imageType
+^^^^^^^^^
+
 .. list-table::
    :header-rows: 1
    :widths: 30 70
 
-   * - Setting
+   * - Entry
      - Effect
-   * - ``imageType``
-     - Images to extract from. ``Original`` is the scan itself. Adding a
-       filter (``LoG``, ``Mean``, ``Gabor``, ``Wavelets``, ...) with its
-       parameters extracts the same features from the filtered image too.
-   * - ``resample``
-     - Voxel size in cm to interpolate to, and the SimpleITK interpolator.
-       ``"inPlane": "yes"`` resamples x and y only and keeps the slice
-       spacing, whatever ``resolutionZCm`` says.
+   * - ``"Original": {}``
+     - The preprocessed scan itself. Keys start with ``original_``.
+   * - A filter name with its parameters, e.g. ``"LoG": {...}``
+     - Features are computed from the filter's response map inside the
+       structure. The names and parameters of the filters are in
+       :doc:`texture`, and the key prefix records them.
+   * - A filter name with a list of parameter sets
+     - ``"LoG": [{...}, {...}]`` extracts features from each setting in
+       turn.
+
+Each entry must produce one map. For filters that can return several (for
+example ``Sobel``, ``Laws`` with ``"Type": "all"``, ``Wavelets`` with
+``"Direction": "All"`` or ``HaralickCooccurance`` with more than one
+``Type``), only the first map is used, so select a single one.
+
+settings.resample
+^^^^^^^^^^^^^^^^^
+
+Optional. Without it the scan keeps its voxel size.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Key
+     - Effect
+   * - ``resolutionXCm``, ``resolutionYCm``, ``resolutionZCm``
+     - Voxel size to interpolate to, in **cm**. ``0`` keeps the scan's
+       spacing along that axis. The new grid is centred on the original one.
+   * - ``interpMethod``
+     - Interpolation of intensities: ``"linear"``, ``"bspline"``, ``"sinc"``
+       (windowed sinc), or a SimpleITK interpolator name such as
+       ``"sitkLinear"``. The structure is always interpolated linearly and
+       kept where the result is at least 0.5.
+   * - ``inPlane``
+     - ``"yes"`` resamples x and y only and keeps the slice spacing, whatever
+       ``resolutionZCm`` says. Default ``"no"``.
+   * - ``intensityRounding``
+     - ``"on"`` rounds the interpolated intensities to whole numbers, as IBSI
+       recommends for CT.
+
+settings.cropToMask
+^^^^^^^^^^^^^^^^^^^
+
+Optional. Crops the scan to the structure plus a margin before resampling,
+which keeps the processing fast. Without it the whole scan is processed.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Key
+     - Effect
+   * - ``size``
+     - Margin around the structure in voxels, ``[rows, cols, slices]``.
+   * - ``method``
+     - What fills the margin: ``"expand"`` takes the real neighbouring voxels
+       (up to the edge of the scan); ``"padzeros"``, ``"nearest"``,
+       ``"periodic"`` and ``"mirror"`` crop to the structure and pad it;
+       ``"none"`` crops to the structure with no margin.
+
+settings.padding
+^^^^^^^^^^^^^^^^
+
+Used when ``imageType`` includes filters, which need values beyond the edge
+of the region. Without the block, or with ``"method": "none"``, nothing is
+padded.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Key
+     - Effect
+   * - ``method``
+     - ``"expand"``, ``"padzeros"``, ``"nearest"``, ``"periodic"`` or
+       ``"mirror"``, as for ``cropToMask``, or ``"none"``.
+   * - ``size``
+     - Padding in voxels, ``[rows, cols, slices]``. Two values pad rows and
+       columns only.
    * - ``cropToMask``
-     - Crops the scan to the structure plus a margin of ``size`` voxels
-       before processing, which keeps filtering fast.
-   * - ``texture.minSegThreshold``, ``maxSegThreshold``
-     - Re-segmentation: voxels outside this intensity range are dropped from
-       the region.
-   * - ``texture.binwidth`` or ``binNum``
-     - Grey-level discretization for texture matrices, as a fixed bin width
-       or a fixed number of bins. Give one, not both.
-   * - ``texture.minClipIntensity``, ``maxClipIntensity``
-     - Intensity range the discretization spans.
-   * - ``texture.directionality``
-     - ``"3D"`` uses 13 directions through the volume, ``"2D"`` works slice
-       by slice.
-   * - ``texture.avgType``
-     - ``"feature"`` computes features per direction and then aggregates;
-       ``"texture"`` merges the matrices first.
-   * - ``texture.voxelOffset``
-     - Distance in voxels between the pair of voxels in the GLCM.
-   * - ``texture.patchRadiusVox``, ``imgDiffThresh``
-     - Neighbourhood radius for ``gtdm`` and ``gldm``, and the intensity
-       difference below which neighbours count as dependent.
-   * - ``firstOrder.binWidthEntropy``
-     - Bin width for the histogram behind first-order entropy.
+     - ``"yes"`` crops to the structure before padding. Default ``"no"``:
+       the (already cropped) volume is padded as a whole.
+
+settings.firstOrder
+^^^^^^^^^^^^^^^^^^^
+
+Optional.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Key
+     - Effect
+   * - ``offsetForEnergy``
+     - Added to the intensities before ``energy``, ``totalEnergy`` and
+       ``rms`` are computed. Default 0. For CT, 1000 shifts air to 0.
+   * - ``binWidthEntropy``
+     - Bin width of the histogram behind first-order ``entropy``.
+   * - ``binNumEntropy``
+     - Number of bins for that histogram, instead of a bin width. With
+       neither, the bin width is 25.
+
+settings.texture
+^^^^^^^^^^^^^^^^
+
+Needed for the texture classes. The re-segmentation thresholds also apply
+to first-order features.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Key
+     - Effect
+   * - ``minSegThreshold``, ``maxSegThreshold``
+     - Re-segmentation: voxels below or above these intensities are removed
+       from the region for first-order and texture features. Shape features
+       use the region before re-segmentation.
+   * - ``binwidth``
+     - Fixed bin width for grey-level discretization, in image units (e.g.
+       25 HU). Bins start at ``minClipIntensity``, or at the region's
+       minimum. Note the lower-case ``w``.
+   * - ``binNum``
+     - Fixed number of grey levels between the minimum and maximum. Give
+       ``binwidth`` or ``binNum``, not both.
+   * - ``minClipIntensity``, ``maxClipIntensity``
+     - Intensity range for discretization. Values outside it go to the first
+       or last grey level. Default: the minimum and maximum inside the
+       region.
+   * - ``directionality``
+     - ``"3D"``: 13 directions through the volume, and zones connected in 3D
+       (26 neighbours). ``"2D"``: the 4 in-plane directions with the matrices
+       of all slices combined (IBSI 2.5D), and zones connected within a
+       slice (8 neighbours). Required for ``glcm``, ``glrlm`` and ``glszm``.
+   * - ``avgType``
+     - ``"feature"``: one matrix per direction, features averaged over
+       directions. ``"texture"``: the matrices of all directions merged
+       before computing features. Required for ``glcm``, ``glrlm`` and
+       ``glszm`` (``glszm`` does not use it).
+   * - ``voxelOffset``
+     - Distance in voxels between the paired voxels of the GLCM. Required
+       for ``glcm``, ``glrlm`` and ``glszm``.
+   * - ``patchRadiusVox``
+     - Neighbourhood radius for ``gldm`` and ``gtdm`` in voxels,
+       ``[rows, cols, slices]``: ``[1, 1, 1]`` is the 26 neighbours in 3D,
+       ``[1, 1, 0]`` the 8 in-plane neighbours. Required for those classes.
+   * - ``imgDiffThresh``
+     - ``gldm``: a neighbour counts as dependent when its grey level differs
+       by at most this many **levels** after discretization (0: equal
+       levels). Required for ``gldm``.
+
+Other settings and keys
+^^^^^^^^^^^^^^^^^^^^^^^
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Key
+     - Effect
+   * - ``settings.mapFeaturenamesToIBSI``
+     - ``"yes"`` names the features as in the IBSI reference manual (see
+       "What comes back" above).
    * - ``featureClass``
-     - Classes to compute. Remove a class to skip it.
+     - Classes to compute: ``shape``, ``firstOrder``, ``glcm``, ``glrlm``,
+       ``glszm``, ``gldm`` (neighbouring grey level dependence) and ``gtdm``
+       (neighbourhood grey tone difference), each as
+       ``{"featureList": ["all"]}``. Any non-empty ``featureList`` computes
+       every feature of the class; naming features does not select them.
+       Leave a class out to skip it.
+   * - ``structures``, ``Author``, ``settings.shape``, ``settings.ivh``
+     - Found in some sample files and ignored. The structure is chosen by
+       the ``structNum`` argument.
 
 Copy ``original_settings.json`` and edit it for your modality. The folder
 ``cerr/datasets/radiomics_settings/ibsi_settings`` holds the configurations

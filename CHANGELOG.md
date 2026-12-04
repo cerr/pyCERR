@@ -45,6 +45,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Radiomics documentation lists every setting.** The radiomics guide now has a
+  reference for each block of the settings file (`imageType`, `resample`, `cropToMask`,
+  `padding`, `firstOrder`, `texture`, `featureClass`, `mapFeaturenamesToIBSI`), the
+  key patterns of the returned features and the feature names in each class. It
+  corrects `"directionality": "2D"`, which combines slices (IBSI 2.5D) rather than
+  working slice by slice. The texture filters guide gives the accepted values of each
+  filter parameter, and the docs home page no longer lists GLDZM, which pyCERR does
+  not compute.
 - **`SCRR` derives each parotid's stem-cell rich region from that side's own
   structures** (`cerr.segmentation.models.parotidSCRRFn`). `structNameDict`
   now takes one structure name per key, under `left_parotid`,
@@ -68,6 +76,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Radiomics settings and filters** (found while documenting every setting; regression
+  tests in `tests/test_radiomics_settings_fixes.py`, IBSI-1/IBSI-2 reference values
+  unchanged):
+  - `"padding": {"method": "none"}` padded the volume by 3 voxels (mirror); it now pads
+    nothing, like leaving the block out. A two-value padding `size` crashed; it now pads
+    rows and columns only.
+  - The mean filter failed for `"KernelSize": [r, c, 0]`; it now filters each slice in 2D,
+    like `[r, c]`.
+  - Laws `"Type": "5"` (and `"3"` in 3D) returned no kernels and `"all"` raised an
+    error; each now returns every kernel of that length. Kernel names are looked up instead
+    of passed to `eval`, and an invalid name raises a clear `ValueError`.
+  - Gabor through `processImage` failed without `OrientationAggregation` or without a
+    `Padding` entry; it now returns one map per orientation and needs no padding entry.
+  - Gabor `Radius_mm` was used as a number of voxels; it is now converted from mm with the
+    voxel size (rows by dy, columns by dx). Maps that set it change slightly unless the
+    voxels are 1 mm.
+  - A settings file without a `settings.firstOrder` block raised `KeyError`; the block is
+    now optional.
+  - With `"avgType": "texture"`, the GLCM/GLRLM `_StdDev` keys held the feature value;
+    they are now 0, as there is one merged matrix.
+  - `computeScalarFeatures` read the patient orientation for shape features from
+    `planC.scan[0]` instead of `planC.scan[scanNum]`.
 - **`HaralickCooccurance` feature names used the wrong directionality.**
   `ibsi1.createFieldNameFromParameters` indexed `['3d', '2d']` with `Directionality`
   directly, so 2 (2D) raised an IndexError and 1 (3D) was named 2d; it now uses the
