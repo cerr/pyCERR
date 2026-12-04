@@ -172,6 +172,64 @@ def processImage(filterType, scan3M, mask3M, paramS):
             out3M = texture_filters.rotationInvariantWaveletFilter(scan3M, waveType, direction, level, rotS)
             outS[outField] = out3M
 
+    elif filterType == 'haralickcooccurance':
+
+        # Patch-wise Haralick maps (CERR 'HaralickCooccurance'). Default, as in CERR: every
+        # voxel of the mask's bounding box, quantized over that box. With
+        # 'RestrictToStructureMask': only the structure's voxels, with gray levels set by the
+        # structure's intensities and patches read from the structure expanded by the patch
+        # radius.
+        from cerr.radiomics.ibsi1 import getDirectionOffsets
+        offsetsM = getDirectionOffsets(int(paramS['Directionality']))
+
+        typesC = ['energy', 'entropy', 'sum avg', 'correlation', 'homogeneity', 'contrast',
+                  'cluster shade', 'cluster promincence', 'haralick correlation']
+        featNamesC = [name.lower() for name in texture_filters.HARALICK_PATCH_FEATURES]
+        sel = paramS.get('Type', 'all')
+        selC = [sel] if isinstance(sel, str) else list(sel)
+        if any(s.lower() == 'all' for s in selC):
+            flagV = np.ones(9, dtype=bool)
+        else:
+            flagV = np.zeros(9, dtype=bool)
+            for s in selC:
+                s = s.strip().lower()
+                if s in typesC:
+                    flagV[typesC.index(s)] = True
+                elif s in featNamesC:
+                    flagV[featNamesC.index(s)] = True
+                else:
+                    raise ValueError('Unknown Haralick feature type ' + s)
+
+        def optParam(*keys):
+            for key in keys:
+                val = paramS.get(key)
+                if val is not None and not (isinstance(val, (list, tuple)) and len(val) == 0):
+                    return val
+            return None
+
+        restrictFlag = optParam('RestrictToStructureMask')
+        if isinstance(restrictFlag, str):
+            restrictFlag = restrictFlag.strip().lower() in ('yes', 'true', '1')
+        if restrictFlag:
+            volToEval = scan3M
+            structureMask3M = mask3M
+            cropSlices = (slice(None), slice(None), slice(None))
+        else:
+            minr, maxr, minc, maxc, mins, maxs, __ = computeBoundingBox(mask3M)
+            cropSlices = (slice(minr, maxr + 1), slice(minc, maxc + 1), slice(mins, maxs + 1))
+            volToEval = scan3M[cropSlices]
+            structureMask3M = None
+
+        mapS = texture_filters.textureByPatchCombineCooccur(
+            volToEval, optParam('NumLevels'), paramS['PatchSize'], offsetsM, flagV,
+            optParam('minIntensity', 'MinIntensity'), optParam('maxIntensity', 'MaxIntensity'),
+            optParam('binWidth', 'BinWidth'), structureMask3M=structureMask3M,
+            numThreads=optParam('NumThreads'))
+        for name, map3M in mapS.items():
+            out3M = np.zeros(scan3M.shape, dtype=map3M.dtype)
+            out3M[cropSlices] = map3M
+            outS[name] = out3M
+
     else:
         raise Exception('Unknown filter name ' + filterType)
 

@@ -1528,3 +1528,193 @@ def rotationInvariantFilt(scan3M, mask3M, filter, *params):
         aggS = aggregateRotatedResponses(rotTextureTypes, aggregationMethod)
 
     return aggS
+
+
+# Names of the patch-wise Haralick maps, in the order of the MATLAB flag vector
+# (CERR textureByPatchCombineCooccur.m).
+HARALICK_PATCH_FEATURES = ['Energy', 'Entropy', 'SumAvg', 'Corr', 'InvDiffMom',
+                           'Contrast', 'ClustShade', 'ClustProminence', 'HaralCorr']
+
+
+def quantizeForPatchCooccur(scan3M, numLevels=None, minIntensity=None,
+                            maxIntensity=None, binWidth=None):
+    """Quantize an image the way CERR's ``imquantize_cerr.m`` does.
+
+    With ``numLevels`` the image is mapped linearly onto ``1..numLevels`` and rounded
+    (MATLAB ``graycomatrix`` discretization, rounding half away from zero). Otherwise
+    ``binWidth`` gives fixed-width bins starting at 1. ``numLevels`` wins when both are given.
+    This differs from :func:`cerr.radiomics.preprocess.imquantize`, which uses ``floor``.
+
+    Args:
+        scan3M (np.ndarray): Image to quantize. NaN voxels stay NaN.
+        numLevels (int): [optional] Number of gray levels.
+        minIntensity (float): [optional, default: image min] Lower clipping intensity.
+        maxIntensity (float): [optional, default: image max] Upper clipping intensity.
+        binWidth (float): [optional] Bin width, used when ``numLevels`` is None.
+
+    Returns:
+        np.ndarray(dtype=float): Quantized levels (1-based), NaN where the input is NaN.
+    """
+    x = np.array(scan3M, dtype=float, copy=True)
+    if minIntensity is not None:
+        x[x < minIntensity] = minIntensity
+        xmin = float(minIntensity)
+    else:
+        xmin = np.nanmin(x)
+    if maxIntensity is not None:
+        x[x > maxIntensity] = maxIntensity
+        xmax = float(maxIntensity)
+    else:
+        xmax = np.nanmax(x)
+
+    if numLevels is not None:
+        if xmax == xmin:
+            q = np.ones_like(x)
+        else:
+            slope = (numLevels - 1) / (xmax - xmin)
+            v = slope * x + (1 - slope * xmin)
+            q = np.sign(v) * np.floor(np.abs(v) + 0.5)  # MATLAB round()
+    elif binWidth is not None:
+        q = np.floor((x - xmin) / binWidth) + 1
+    else:
+        raise ValueError('Number of quantization levels or binWidth required')
+    q[np.isnan(x)] = np.nan
+    return q
+
+
+def textureByPatchCombineCooccur(scan3M, numLevels, patchSizeV, offsetsM, flagV=None,
+                                 minIntensity=None, maxIntensity=None, binWidth=None,
+                                 dtype=np.float32, structureMask3M=None, numThreads=None):
+    """Patch-wise Haralick texture maps (Python port of CERR ``textureByPatchCombineCooccur.m``).
+
+    For every voxel, one symmetric gray-level co-occurrence matrix is accumulated over all
+    ``offsetsM`` directions from voxel pairs that both lie inside the patch centred on that
+    voxel (``2*patchSizeV + 1`` voxels per dimension), normalized, and reduced to scalar
+    Haralick features. Pairs with a NaN voxel or a voxel outside the image are skipped.
+
+    The work runs in a parallel numba kernel (:mod:`cerr.radiomics.patch_cooccur_kernels`),
+    on ``numThreads`` threads (default: all cores). Its cost depends on the number of computed
+    voxels and the patch size. Up to 2048 gray levels each thread keeps an nL x nL count
+    array (at most 16 MB); with more levels the pair codes are sorted instead (slower). The
+    first call in a new environment compiles the kernel (a few seconds); the result is cached
+    on disk.
+
+    With ``structureMask3M`` (e.g. a tumor, or the body from
+    :func:`cerr.utils.mask.getPatientOutline` to map a whole scan), only the structure's
+    voxels are computed, and their patches read voxels of the structure expanded by the patch
+    radius, which covers every patch completely. Gray levels are set by the intensities inside
+    the structure: ``numLevels`` levels span the structure's range, or bins of ``binWidth``
+    start at its minimum. Voxels of the expanded band outside that range go to the first or
+    last level. With ``minIntensity`` and ``maxIntensity`` given, the maps inside the
+    structure equal those of the whole image filtered with the same settings.
+
+    Args:
+        scan3M (np.ndarray): 3D image (rows, cols, slices). NaN voxels are ignored.
+        numLevels (int or None): Number of gray levels for quantization.
+        patchSizeV (sequence of int): Patch radius in voxels ``[rows, cols, slices]``,
+            e.g. ``[2, 2, 0]`` for 5x5 in-plane patches.
+        offsetsM (np.ndarray): ``(N, 3)`` directional offsets, e.g. from
+            :func:`cerr.radiomics.ibsi1.getDirectionOffsets`.
+        flagV (sequence of int): [optional, default: all] 9 flags selecting features in the
+            order of ``HARALICK_PATCH_FEATURES``.
+        minIntensity (float): [optional, default: min of the image, or of the structure when
+            ``structureMask3M`` is given] Lower intensity for quantization; lower values are
+            clipped to it.
+        maxIntensity (float): [optional, default: max of the image, or of the structure]
+            Upper intensity for quantization; higher values are clipped to it.
+        binWidth (float): [optional] Bin width, used when ``numLevels`` is None.
+        dtype (np.dtype): [optional, default=np.float32] Type of the output maps, single
+            precision as in CERR. Features are computed in double precision either way.
+        structureMask3M (np.ndarray(dtype=bool)): [optional, default=None: all voxels]
+            Structure whose voxels are computed, same shape as ``scan3M``. Its intensities set
+            the gray levels. Patches use the voxels of the structure expanded by the patch
+            radius ``patchSizeV`` (a box); voxels outside the structure are 0 in the maps.
+        numThreads (int): [optional, default=None: numba's setting, all cores unless
+            ``NUMBA_NUM_THREADS`` is set] Threads for this call, at most ``NUMBA_NUM_THREADS``.
+
+    Returns:
+        dict: Feature name (from ``HARALICK_PATCH_FEATURES``) to 3D map the size of ``scan3M``,
+        for each selected feature. Voxels that are NaN in ``scan3M`` or not computed are 0.
+    """
+    import numba
+    from scipy.ndimage import maximum_filter
+    from cerr.radiomics.patch_cooccur_kernels import MAX_DENSE_CELLS, patchCooccurFeatures
+
+    if flagV is None or len(flagV) == 0:
+        flagV = np.ones(9, dtype=bool)
+    flagV = np.asarray(flagV, dtype=bool)
+
+    scan3M = np.asarray(scan3M, dtype=float)
+    if scan3M.ndim == 2:
+        scan3M = scan3M[:, :, None]
+    numRows, numCols, numSlices = scan3M.shape
+    pr, pc, ps = [int(p) for p in patchSizeV]
+    offsetsM = np.asarray(offsetsM, dtype=int).reshape(-1, 3)
+
+    validM = ~np.isnan(scan3M)              # voxels whose intensities patches may use
+    calcIndM = validM.copy()                # voxels whose features are computed
+    if structureMask3M is not None:
+        structureMask3M = np.asarray(structureMask3M, dtype=bool).reshape(scan3M.shape)
+        calcIndM &= structureMask3M
+        if not calcIndM.any():
+            raise ValueError('structureMask3M has no voxels with intensities')
+        # Gray levels from the intensities inside the structure
+        if minIntensity is None:
+            minIntensity = float(np.min(scan3M[calcIndM]))
+        if maxIntensity is None:
+            maxIntensity = float(np.max(scan3M[calcIndM]))
+        # Patches of structure voxels read only the structure expanded by the patch radius
+        sizeV = (2 * pr + 1, 2 * pc + 1, 2 * ps + 1)
+        validM &= maximum_filter(structureMask3M.view(np.uint8), size=sizeV, mode='constant') > 0
+    q = quantizeForPatchCooccur(scan3M, numLevels, minIntensity, maxIntensity, binWidth)
+    nL = int(np.nanmax(q))
+    if nL > np.iinfo(np.int32).max or nL * nL > np.iinfo(np.int64).max // 2:
+        raise ValueError(f'Too many gray levels ({nL}) for patch-wise co-occurrence')
+
+    # 0 marks "no voxel" (NaN or outside image); pad so window shifts never leave the array
+    qPad = np.zeros((numRows + 2 * pr, numCols + 2 * pc, numSlices + 2 * ps), dtype=np.int32)
+    qInner = np.nan_to_num(q, nan=0).astype(np.int32)
+    qInner[~validM] = 0
+    qPad[pr:pr + numRows, pc:pc + numCols, ps:ps + numSlices] = qInner
+
+    # The neighbour of voxel p for offset (dr, dc, ds) is p + (-dr, -dc, ds), as in CERR
+    # (circshift of the in-plane neighbour, +ds slices). For each offset keep the patch
+    # positions a whose neighbour a + n is also inside the patch.
+    pairShiftsC = []
+    for dr, dc, ds in offsetsM:
+        nr, nc, ns = -dr, -dc, ds
+        for ar in range(-pr, pr + 1):
+            if not -pr <= ar + nr <= pr:
+                continue
+            for ac in range(-pc, pc + 1):
+                if not -pc <= ac + nc <= pc:
+                    continue
+                for asl in range(-ps, ps + 1):
+                    if not -ps <= asl + ns <= ps:
+                        continue
+                    pairShiftsC.append((ar, ac, asl, ar + nr, ac + nc, asl + ns))
+    pairShifts = np.array(pairShiftsC, dtype=np.int64).reshape(-1, 6)
+
+    outIndex = np.full(9, -1, dtype=np.int64)
+    outIndex[flagV] = np.arange(int(flagV.sum()))
+    out = np.zeros((int(flagV.sum()), numRows, numCols, numSlices), dtype=dtype)
+    maxThreads = numba.config.NUMBA_NUM_THREADS
+    prevThreads = numba.get_num_threads()
+    if numThreads is None:
+        numThreads = prevThreads
+    elif not 1 <= int(numThreads) <= maxThreads:
+        raise ValueError(f'numThreads must be between 1 and {maxThreads}; set NUMBA_NUM_THREADS '
+                         'before importing pyCERR to allow more')
+    numThreads = int(numThreads)
+
+    # Per-thread nL x nL counts when small enough, else per-voxel sorting of the pair codes
+    numCells = nL * nL if nL * nL <= MAX_DENSE_CELLS else 0
+    denseHist = np.zeros((numThreads, numCells), dtype=np.int32)
+    numba.set_num_threads(numThreads)
+    try:
+        patchCooccurFeatures(qPad, calcIndM, pairShifts, nL, np.array([pr, pc, ps], dtype=np.int64),
+                             outIndex, out, denseHist)
+    finally:
+        numba.set_num_threads(prevThreads)
+
+    return {name: out[outIndex[k]] for k, name in enumerate(HARALICK_PATCH_FEATURES) if flagV[k]}

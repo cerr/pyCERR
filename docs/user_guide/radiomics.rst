@@ -293,6 +293,10 @@ Sample filter settings in ``cerr/datasets/convolutional_filter_settings``:
 filtering arrays without a ``planC``, and computing features from filtered
 images.
 
+For patients with several tumor sites, :doc:`tumor_heterogeneity` describes
+cluster dissimilarity (cluDiss) and related features of texture differences
+within and between the sites.
+
 See also
 --------
 

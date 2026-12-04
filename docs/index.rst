@@ -31,6 +31,8 @@ Features
 
 * Scalar features: morphology, first-order, GLCM / GLRLM / GLSZM / GLDZM / NGTDM / NGLDM (IBSI-1)
 * Convolutional texture / filter-response maps: mean, LoG, Laws, Gabor, wavelet (IBSI-2)
+* Patch-wise Haralick (GLCM) maps, fast enough for whole scans
+* Inter-site tumor heterogeneity across several lesions: cluster dissimilarity (cluDiss)
 * ``cerr.radiomics.ibsi1.computeScalarFeatures``
 
 **Dosimetry & outcomes**
@@ -84,6 +86,7 @@ Where to start
    user_guide/registration_qa
    user_guide/radiomics
    user_guide/texture
+   user_guide/tumor_heterogeneity
    user_guide/dvh
    user_guide/roe
 

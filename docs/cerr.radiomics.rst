@@ -28,6 +28,14 @@ cerr.radiomics.ibsi1 module
    :undoc-members:
    :show-inheritance:
 
+cerr.radiomics.inter\_tumor\_heterogeneity module
+-------------------------------------------------
+
+.. automodule:: cerr.radiomics.inter_tumor_heterogeneity
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 cerr.radiomics.neighbor\_gray\_level\_dependence module
 -------------------------------------------------------
 
@@ -40,6 +48,14 @@ cerr.radiomics.neighbor\_gray\_tone module
 ------------------------------------------
 
 .. automodule:: cerr.radiomics.neighbor_gray_tone
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+cerr.radiomics.patch\_cooccur\_kernels module
+---------------------------------------------
+
+.. automodule:: cerr.radiomics.patch_cooccur_kernels
    :members:
    :undoc-members:
    :show-inheritance:

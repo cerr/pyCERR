@@ -598,7 +598,7 @@ def createFieldNameFromParameters(imageType, settingS):
                         x{settingS['KernelSize'][1]}x{settingS['KernelSize'][2]}"
     elif imageType == 'haralickcooccurance':
         dirC = ['3d', '2d']
-        dirType = dirC[settingS['Directionality']]
+        dirType = dirC[int(settingS['Directionality']) - 1]  # 1: 3d, 2: 2d (getDirectionOffsets)
         settingsStr = f"{settingS['Type']}_{dirType}_{settingS['NumLevels']}levels_patchsize" \
                    f"{settingS['PatchSize'][0]}{settingS['PatchSize'][1]}" \
                    f"{settingS['PatchSize'][2]}"

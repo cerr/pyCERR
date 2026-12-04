@@ -88,6 +88,12 @@ its parameters. The table gives the parameters used for the figure.
      - The response pooled over 24 rotations (``"Dim": "3D"``) or 4 in-plane
        rotations (``"2D"``), with ``max`` or ``avg``. Available for Laws,
        Laws energy and wavelets.
+   * - ``HaralickCooccurance``
+     - ``"Type": "all", "Directionality": 2, "NumLevels": 32,
+       "PatchSize": [2, 2, 0]``
+     - Haralick features of the grey level co-occurrence matrix in a patch
+       around each voxel. Returns one map per feature. Not part of IBSI-2;
+       see `Patch-wise Haralick maps`_.
 
 .. note::
 
@@ -150,6 +156,189 @@ The lower-level filters are in :mod:`cerr.radiomics.texture_filters`, for
 example :func:`~cerr.radiomics.texture_filters.LoGFilter` and
 :func:`~cerr.radiomics.texture_filters.getLawsMasks`.
 
+Patch-wise Haralick maps
+------------------------
+
+The ``HaralickCooccurance`` filter maps local texture voxel by voxel. For each
+voxel it builds one grey level co-occurrence matrix (GLCM) from the voxel
+pairs in a patch centred on it, combining all directions, and reduces the
+matrix to Haralick features. It is a port of CERR's
+``textureByPatchCombineCooccur.m`` and gives the same values, apart from the
+patch edge handling noted below. The maps feed the
+:doc:`inter-site tumor heterogeneity <tumor_heterogeneity>` features.
+
+Parameters
+~~~~~~~~~~
+
+.. list-table::
+   :header-rows: 1
+   :widths: 24 76
+
+   * - Key
+     - Meaning
+   * - ``Type``
+     - ``"all"``, or a list chosen from ``"Energy"``, ``"Entropy"``,
+       ``"Sum Avg"``, ``"Correlation"``, ``"Homogeneity"``, ``"Contrast"``,
+       ``"Cluster Shade"``, ``"Cluster Promincence"`` (spelled as in CERR) and
+       ``"Haralick Correlation"``. Only the selected maps are computed.
+   * - ``Directionality``
+     - ``1``: 13 directions in 3D. ``2``: 4 in-plane directions.
+   * - ``NumLevels``
+     - Number of grey levels. Intensities are mapped linearly onto 1 to
+       ``NumLevels`` and rounded, as MATLAB's ``graycomatrix`` does.
+   * - ``binWidth``
+     - Fixed bin width in image units (for example 5 HU), used when
+       ``NumLevels`` is not given. Bins start at the minimum intensity.
+   * - ``minIntensity``, ``maxIntensity``
+     - Optional clipping range for quantization. The default is the range of
+       the image region being filtered: the bounding box, or the structure
+       with ``RestrictToStructureMask``.
+   * - ``PatchSize``
+     - Patch **radius** in voxels, ``[rows, cols, slices]``. ``[2, 2, 0]`` is a
+       5 x 5 in-plane patch and ``[5, 5, 0]`` an 11 x 11 x 1 patch.
+   * - ``RestrictToStructureMask``
+     - ``false`` (default, as in CERR): compute every voxel of the structure's
+       bounding box, quantized over that box. ``true``: compute only the
+       voxels of the structure, with grey levels set by the intensities
+       inside it, so 32 levels span the tumor's range rather than the
+       scan's. Patches read the structure expanded by the patch radius
+       (``PatchSize``), which covers each patch completely; voxels of that
+       band outside the structure's range go to the first or last level.
+       Voxels outside the structure are 0. With ``minIntensity`` and
+       ``maxIntensity`` set, the maps inside the structure equal filtering
+       the whole scan with the same settings.
+   * - ``NumThreads``
+     - Threads to use; the default is all cores. It applies to this call only,
+       and can be at most ``NUMBA_NUM_THREADS``, which numba fixes when it is
+       first imported.
+
+The output keys are ``Energy``, ``Entropy``, ``SumAvg``, ``Corr``,
+``InvDiffMom`` (homogeneity), ``Contrast``, ``ClustShade``,
+``ClustProminence`` and ``HaralCorr``. Maps are single precision, as in
+CERR; the features are computed in double precision before being stored.
+
+Example: a structure's bounding box
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: python
+
+   from cerr.contour import rasterseg as rs
+   from cerr.radiomics import texture_utils
+
+   scan3M = planC.scan[scanNum].getScanArray().astype(float)
+   mask3M = rs.getStrMask(structNum, planC)
+
+   paramS = {'Type': ['Energy', 'Entropy', 'Contrast'], 'Directionality': 2,
+             'NumLevels': 32, 'PatchSize': [2, 2, 0]}
+   outS = texture_utils.processImage('HaralickCooccurance', scan3M, mask3M, paramS)
+   entropy3M = outS['Entropy']        # same size as scan3M, 0 outside the bounding box
+
+Example: a whole scan
+~~~~~~~~~~~~~~~~~~~~~
+
+To map a whole scan, restrict the calculation to the patient so that the air
+around it is skipped. The body outline from
+:func:`~cerr.utils.mask.getPatientOutline` (see :doc:`body_outline`) is
+imported as a structure and named in the call. With ``RestrictToStructureMask``
+only voxels inside the outline are computed, and the grey levels are set by
+the intensities inside it. Patches can reach up to one patch radius beyond
+the outline.
+
+.. code-block:: json
+
+   {
+     "imageType": {
+       "HaralickCooccurance": {
+         "Type": ["Energy", "Entropy", "Contrast", "Correlation", "Homogeneity"],
+         "Directionality": 2, "binWidth": 5, "PatchSize": [2, 2, 0],
+         "RestrictToStructureMask": true, "NumThreads": 8
+       }
+     },
+     "settings": {}
+   }
+
+.. code-block:: python
+
+   from cerr import plan_container as pc
+   from cerr.radiomics import texture_utils
+   from cerr.utils.mask import getPatientOutline
+
+   body3M = getPatientOutline(planC.scan[scanNum].getScanArray(), -400)
+   planC = pc.importStructureMask(body3M, scanNum, 'body', planC)
+   bodyNum = len(planC.structure) - 1
+
+   numScans = len(planC.scan)
+   planC = texture_utils.generateTextureMapFromPlanC(planC, scanNum, bodyNum,
+                                                     'haralick_body.json')
+   mapNumV = range(numScans, len(planC.scan))   # one new scan per selected feature
+
+The same call on arrays:
+
+.. code-block:: python
+
+   from cerr.radiomics.ibsi1 import getDirectionOffsets
+   from cerr.radiomics.texture_filters import textureByPatchCombineCooccur
+
+   mapS = textureByPatchCombineCooccur(scan3M, None, [2, 2, 0], getDirectionOffsets(2),
+                                       binWidth=5, structureMask3M=body3M, numThreads=8)
+
+Speed
+~~~~~
+
+The patches are processed by a parallel numba kernel
+(:mod:`cerr.radiomics.patch_cooccur_kernels`). Its cost depends on the number
+of voxels computed and the patch size. It does not depend on the number of
+grey levels up to 2048; above that it switches to a slower method that needs
+less memory. Measured with 5 x 5 in-plane patches and 5 HU bins (about 400 grey
+levels):
+
+.. list-table::
+   :header-rows: 1
+   :widths: 52 16 16 16
+
+   * - Volume
+     - 1 thread
+     - 2 threads
+     - ITK
+   * - Phantom GTV bounding box, 99 x 100 x 26
+     -
+     - 0.3 s
+     - 90 s
+   * - 512 x 512 x 100 CT, all 9 maps
+     - 68 s
+     - 37 s
+     -
+   * - Same CT, body outline only (23% of voxels)
+     - 16 s
+     - 9 s
+     -
+
+The time drops nearly in proportion to the number of threads. The first call
+in a new environment compiles the kernel, which takes a few seconds; the
+compiled kernel is cached on disk. Nine maps of a 512 x 512 x 200 CT take 1.9
+GB as single precision, so select only the features you need.
+
+How the maps are computed
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* For each direction, a voxel pair counts only when both voxels are inside the
+  patch and inside the image, and neither is NaN. Pairs are counted in both
+  orders, so the matrix is symmetric.
+* Counts are divided by their total plus 10\ :sup:`-5`, as in CERR.
+* CERR's MATLAB code counts some spurious pairs for voxels within one patch
+  radius of the bounding box edge, and handles non-square in-plane patches
+  incorrectly. pyCERR counts only valid pairs, so maps differ from CERR's
+  near the box edge.
+
+The maps are tested against a direct per-voxel GLCM calculation in
+``tests/test_inter_tumor_heterogeneity.py``. They also agree with ITK's
+``CoocurrenceTextureFeaturesImageFilter`` (``itk-texturefeatures``) to single
+precision for energy, entropy, homogeneity, contrast and cluster prominence,
+once ITK is given each offset in both signs and the image is padded with
+masked-out voxels. ITK's correlation divides by the variance squared and its
+Haralick correlation uses 0-based grey levels, so those two differ from
+CERR's by definition.
+
 Features from filtered images
 -----------------------------
 
@@ -209,5 +398,7 @@ See also
   ``tests/test_ibsi2_features.py``.
 * Notebook: ``06_radiomics_extraction/analyzing_image_texture_using_pycerr.ipynb``
   in https://github.com/cerr/pyCERR-Notebooks.
+* Inter-site tumor heterogeneity (cluDiss), built on the patch-wise Haralick
+  maps: :doc:`tumor_heterogeneity`.
 * API reference: :doc:`../cerr.radiomics`.
 * Figure script: ``docs/_figure_scripts/texture.py``.

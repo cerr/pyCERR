@@ -78,6 +78,8 @@ from cerr.radiomics import ibsi1, texture_utils
 | DVH metrics | `dvh.meanDose`, `dvh.minDose`, `dvh.maxDose`, `dvh.Dx`, `dvh.Vx`, `dvh.MOHx`, `dvh.MOCx`, `dvh.eud` (all take `doseBinsV, volsHistV, ...`) |
 | Radiomics features | `featDict, diagDict = ibsi1.computeScalarFeatures(scanNum, structNum, settingsFile, planC)`; `ibsi1.writeFeaturesToFile(featDict, csv)` |
 | Texture / filter map | `planC = texture_utils.generateTextureMapFromPlanC(planC, scanNum, structNum, settingsFile)`; the map is the new last scan |
+| Patch-wise Haralick (GLCM) maps | `imageType` `HaralickCooccurance` in a settings file, or `outS = texture_utils.processImage('HaralickCooccurance', scan3M, mask3M, paramS)`; whole scan: `"RestrictToStructureMask": true` with a body structure (see `references/user_guide/texture.rst`) |
+| Inter-site tumor heterogeneity (cluDiss) | `from cerr.radiomics import inter_tumor_heterogeneity as isth`; `isth.getInterTumorHeteroFeature(structNumV, isth.getDefaultTextureParams(), nCenters, planC, randomState=0)` returns `cSE`, `cluVar`, `cluDiss` |
 | Copy a structure to another scan | `planC = cerrStr.copyToScan(structNum, scanNum, planC)` |
 | Registration (ANTs) | `cerr.registration.register.registerScans(...)`, then `warpScan`, `warpStructures`, `warpDose` (see `references/user_guide/registration.rst`) |
 | DICOM RTSTRUCT export | `cerr.dcm_export.rtstruct_iod.create(structNumV, filePath, planC)` |
@@ -158,7 +160,8 @@ v.set_window_preset('Lung'); v.goto_structure(structNum); v.set_dose(0)
 | `references/user_guide/planc.rst` | data model, loaders, UIDs, coordinates, saving |
 | `references/user_guide/dvh.rst` | DVH computation, metrics, plan sums, fraction correction |
 | `references/user_guide/radiomics.rst` | settings file, preprocessing, feature classes, cohorts |
-| `references/user_guide/texture.rst` | filters (LoG, Gabor, Laws, wavelets, mean, Sobel), maps |
+| `references/user_guide/texture.rst` | filters (LoG, Gabor, Laws, wavelets, mean, Sobel, patch-wise Haralick), maps |
+| `references/user_guide/tumor_heterogeneity.rst` | inter-site tumor heterogeneity: cluDiss, cSE, cluVar |
 | `references/user_guide/registration.rst`, `registration_qa.rst` | ANTs registration, warping, DVF QA |
 | `references/user_guide/segmentation.rst`, `ai_inference.rst` | AI segmentation pipelines |
 | `references/user_guide/roe.rst` | NTCP/TCP outcome models |
