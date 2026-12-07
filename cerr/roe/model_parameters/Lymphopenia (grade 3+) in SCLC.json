@@ -24,18 +24,24 @@
 					"weight": 0.821984787147034, "val": null
 		},
 
-		"prescribedDose": {
+		"ageYrs": {
 					"weight": 0.012174249728293, "val": null
 		},
 
+		"timeMonths": {
+					"weight": 0, "val": null,
+					"desc": {"12 months": 12, "24 months": 24, "36 months": 36}
+		},
+
 		"baselineHazard": {
-					"weight": 1, "val": null
+					"weight": 1,
+					"valByTime": {"12": null, "24": null, "36": null}
 		}
 	},
 	"function": "coxFn",
 	"notes": [
 		"Multivariable Cox model for overall survival in SCLC. Predicted survival S(t) S0(t)^exp(LP).",
-		"baselineHazard is H0(t) = -ln(S0(t))",
+		"baselineHazard at fixed follow-up times under valByTime, selected by the timeMonths predictor (12, 24 or 36);",
 		"lnPTVcc is ln(PTV in cc); prescribedDose is in Gy.",
 		"References: Abravan et al., J Thorac Oncol 2020;doi:10.1016/j.jtho.2020.06.008"
 	],
