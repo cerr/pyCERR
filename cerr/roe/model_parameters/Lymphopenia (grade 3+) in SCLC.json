@@ -35,14 +35,14 @@
 
 		"baselineHazard": {
 					"weight": 1,
-					"valByTime": {"12": null, "24": null, "36": null}
+					"valByTime": {"12": 0.0019397, "24": 0.0046371, "36": 0.0068325}
 		}
 	},
 	"function": "coxFn",
 	"notes": [
 		"Multivariable Cox model for overall survival in SCLC. Predicted survival S(t) S0(t)^exp(LP).",
-		"baselineHazard at fixed follow-up times under valByTime, selected by the timeMonths predictor (12, 24 or 36);",
-		"lnPTVcc is ln(PTV in cc); prescribedDose is in Gy.",
+		"baselineHazard (uncentered values) at fixed follow-up times under valByTime, selected by the timeMonths predictor (12, 24 or 36).",
+		"lnPTVcc is ln(PTV in cc).",
 		"References: Abravan et al., J Thorac Oncol 2020;doi:10.1016/j.jtho.2020.06.008"
 	],
 	"author": "Aditi Iyer (iyera@mskcc.org)",

@@ -337,7 +337,10 @@ def test_run_from_predictors_every_builtin_model():
             params = json.load(f)['parameters']
         predictors = {f'{struct} {metric}': 30.0
                       for struct, metrics in params['structures'].items() for metric in metrics}
-        predictors.update({key: 0 for key, entry in params.items()
+        # Predictors that accept only certain values declare them in 'desc';
+        # use the first of those, and fall back to 0 for unconstrained ones.
+        predictors.update({key: next(iter(entry['desc'].values())) if 'desc' in entry else 0
+                           for key, entry in params.items()
                            if key != 'structures' and isinstance(entry, dict)
                            and entry.get('val', 0) is None})
         ntcp = float(dosimetric_models.runFromPredictors(name, predictors))
