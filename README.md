@@ -43,7 +43,7 @@ Radiological Research.
 | **Segmentation** | Contouring, structure operations, consensus contours, AI auto-segmentation models · [guide](https://pycerr.readthedocs.io/en/latest/user_guide/segmentation.html) |
 | **Registration** | Rigid and deformable registration with ANTs, and registration QA · [guide](https://pycerr.readthedocs.io/en/latest/user_guide/registration.html) |
 | **Dosimetry and outcomes** | DVHs and dose metrics, gamma comparison, NTCP and TCP models · [guide](https://pycerr.readthedocs.io/en/latest/user_guide/dvh.html) |
-| **Treatment planning** | Beamlet dose calculation and lattice radiotherapy planning · [guide](https://pycerr.readthedocs.io/en/latest/user_guide/imrtp.html) |
+| **Treatment planning** | Beamlet dose calculation and treatment planning · [guide](https://pycerr.readthedocs.io/en/latest/user_guide/imrtp.html) |
 | **MRI analysis** | DCE-MRI uptake features, and tracer transport by optimal mass transport (urOMT) · [guide](https://pycerr.readthedocs.io/en/latest/user_guide/mri_metrics.html) |
 
 ## Installation
@@ -94,9 +94,11 @@ each area in depth.
 
 If pyCERR helps your research, please cite:
 
-- Apte AP, et al. Artificial Intelligence Apps for Medical Image Analysis using
-  pyCERR and Cancer Genomics Cloud. *bioRxiv* 2025.
-  [doi:10.1101/2025.01.19.633756](https://doi.org/10.1101/2025.01.19.633756)
+- Apte AP, LoCastro E, Iyer A, Elguindi S, Jiang J, Thor M, Oh JH,
+  Veeraraghavan H, Shukla-Dave A, Deasy JO. Artificial intelligence apps for
+  medical image analysis using pyCERR and cancer genomics cloud. *Med Phys*
+  2026;53(11):e70701.
+  [doi:10.1002/mp.70701](https://aapm.onlinelibrary.wiley.com/doi/full/10.1002/mp.70701)
 - Deasy JO, Blanco AI, Clark VH. CERR: a computational environment for
   radiotherapy research. *Med Phys* 2003;30(5):979–985.
   [doi:10.1118/1.1568978](https://doi.org/10.1118/1.1568978)

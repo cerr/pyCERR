@@ -39,8 +39,8 @@ Features
 
 * Dose–volume histograms and metrics — Dx, Vx, MOHx, MOCx, mean dose (``cerr.dvh``)
 * Radiotherapy outcome models — NTCP/TCP: LKB, logistic, Cox, Appelt (``cerr.roe``)
-* IMRT beamlet dose calculation (QIB pencil beam) and lattice radiotherapy
-  planning (``cerr.imrtp``)
+* IMRT beamlet dose calculation (QIB pencil beam) and treatment planning
+  (``cerr.imrtp``)
 
 **Image processing**
 
