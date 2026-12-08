@@ -40,6 +40,30 @@ cerr.imrtp.imrtp\_problem module
    :undoc-members:
    :show-inheritance:
 
+cerr.imrtp.lattice module
+-------------------------
+
+.. automodule:: cerr.imrtp.lattice
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+cerr.imrtp.portpy\_bridge module
+--------------------------------
+
+.. automodule:: cerr.imrtp.portpy_bridge
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+cerr.imrtp.pyradplan\_bridge module
+-----------------------------------
+
+.. automodule:: cerr.imrtp.pyradplan_bridge
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 Module contents
 ---------------
 

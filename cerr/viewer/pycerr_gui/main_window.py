@@ -397,8 +397,8 @@ class PyCerrViewer(QtWidgets.QMainWindow):
         so it does not change as ``grow`` sweeps.
 
         ``colorBy`` picks WHICH quantity drives the colour of the pathlines
-        *and* of the velocity/flux vectors: 'speed' |v|, 'effSpeed' |v_eff|,
-        'peclet', 'rate', 'rho' or 'flux' (|rho v_eff|). ``pathColorBy`` picks
+        *and* of the velocity/flux vectors: 'speed' ``|v|``, 'effSpeed' ``|v_eff|``,
+        'peclet', 'rate', 'rho' or 'flux' (``|rho v_eff|``). ``pathColorBy`` picks
         HOW it is reduced, and means the same thing for both overlays: 'mean',
         'median' or 'max' over a path's vertices / over a vector's time
         intervals, or 'along' for the un-reduced value - per vertex along the
@@ -1288,18 +1288,13 @@ class PyCerrViewer(QtWidgets.QMainWindow):
     def save_screenshot(self, path, target="window", dpi=150):
         """Save a screenshot to ``path`` (PNG by file extension).
 
-        target:
-          "window" - the whole GUI window
-          "views"  - just the panel of view windows
-          "A"/"B"/"C"/"D" - a single view window (2D figure or 3D render)
-          an orientation ("Axial"/"Sagittal"/"Coronal"/"3D") - that view
-          "3d"     - the 3D view (whichever window shows it)
-        Returns the path written.
-
         Args:
             path (str): Output file; the format follows the extension (e.g. .png).
-            target (str): 'window', 'views', 'A'-'D', an orientation ('Axial', 'Sagittal',
-                'Coronal', '3D') or '3d' (default 'window').
+            target (str): What to capture (default ``'window'``): ``'window'`` the whole GUI
+                window; ``'views'`` just the panel of view windows; ``'A'`` to ``'D'`` a single
+                view window (2D figure or 3D render); an orientation (``'Axial'``,
+                ``'Sagittal'``, ``'Coronal'``, ``'3D'``) that view; or ``'3d'`` the 3D view,
+                whichever window shows it.
             dpi (int): Resolution for 2D figure captures (default 150).
 
         Returns:

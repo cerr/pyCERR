@@ -36,6 +36,14 @@ cerr.radiomics.inter\_tumor\_heterogeneity module
    :undoc-members:
    :show-inheritance:
 
+cerr.radiomics.local\_update module
+-----------------------------------
+
+.. automodule:: cerr.radiomics.local_update
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 cerr.radiomics.neighbor\_gray\_level\_dependence module
 -------------------------------------------------------
 

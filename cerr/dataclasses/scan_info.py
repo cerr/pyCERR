@@ -238,6 +238,19 @@ class ScanInfo:
 
 @dataclass
 class UniformScanInfo:
+    """Layout of a scan's uniformized (evenly spaced) slices: ``Scan.uniformScanInfo``.
+
+    The uniformized scan is ``Scan.scanArraySuperior``, then the original slices
+    ``sliceNumSup`` to ``sliceNumInf``, then ``Scan.scanArrayInferior``.
+
+    Attributes:
+        sliceNumSup (int): Original slice number at the superior end of the original part.
+        sliceNumInf (int): Original slice number at the inferior end of the original part.
+        supInfScansCreated (int): Whether the superior and inferior arrays have been created.
+        minCTValue (float): Minimum intensity of the uniformized scan.
+        maxCTValue (float): Maximum intensity of the uniformized scan.
+        firstZValue (float): z coordinate of the first uniformized slice (cm).
+    """
     sliceNumSup: int = 0
     sliceNumInf: int = 0
     supInfScansCreated: int = 0

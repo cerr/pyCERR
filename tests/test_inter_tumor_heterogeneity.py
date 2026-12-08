@@ -4,6 +4,7 @@ The patch-wise Haralick filter is checked against a brute-force per-voxel co-occ
 matrix, computeAffMatChars against a hand-worked affinity matrix, and the whole pipeline on
 the shipped radiomics phantom with its GTV split into three sites.
 """
+import json
 import os
 
 import numpy as np
@@ -47,21 +48,24 @@ def _bruteForcePatchFeatures(q, patchSizeV, offsetsM):
                                     continue
                                 P[int(q1) - 1, int(q2) - 1] += 1
                 P = P + P.T
-                P = P / (P.sum() + 1e-5)
+                if P.sum() == 0:            # no valid pair in the patch: all features 0
+                    continue
+                P = P / P.sum()
                 px = P.sum(axis=0)
                 mu = np.sum(lev * px)
                 sig = np.sum((lev - mu) ** 2 * px)
                 muX = 1 / nL
                 sigX = np.sum((px - muX) ** 2) / nL
+                nz = P > 0
                 valS = {'Energy': np.sum(P ** 2),
-                        'Entropy': -np.sum(P * np.log2(P + 1e-10)),
+                        'Entropy': -np.sum(P[nz] * np.log2(P[nz])),
                         'SumAvg': np.sum((iM + jM) * P),
-                        'Corr': np.sum((iM - mu) * (jM - mu) * P) / (sig + 1e-10),
+                        'Corr': np.sum((iM - mu) * (jM - mu) * P) / sig if sig > 0 else 0.0,
                         'InvDiffMom': np.sum(P / (1 + (iM - jM) ** 2)),
                         'Contrast': np.sum((iM - jM) ** 2 * P),
                         'ClustShade': np.sum((iM + jM - 2 * mu) ** 3 * P),
                         'ClustProminence': np.sum((iM + jM - 2 * mu) ** 4 * P),
-                        'HaralCorr': (np.sum(iM * jM * P) - muX ** 2) / (sigX + np.finfo(float).eps)}
+                        'HaralCorr': (np.sum(iM * jM * P) - muX ** 2) / sigX if sigX > 0 else 0.0}
                 for name, val in valS.items():
                     outS[name][r, c, s] = val
     return outS
@@ -272,3 +276,59 @@ def test_process_image_restrict_to_structure_mask():
     for name in ['Entropy', 'Contrast']:
         np.testing.assert_array_equal(outS[name][mask3M], refS[name][mask3M])
         assert not outS[name][~mask3M].any()      # nothing computed outside the structure
+
+
+def test_patch_cooccur_uniform_and_isolated_voxels():
+    """Probabilities sum to 1; zero variance gives correlation 0; no valid pairs gives all 0."""
+    scan3M = np.full((9, 9, 1), 100.0)
+    scan3M[0, 0, 0] = 0.0          # sets the bottom of the grey-level range
+    scan3M[8, 8, 0] = 300.0        # top of the range
+    scan3M[3:6, 3:6, 0] = 200.0    # a uniform 3 x 3 block
+    scan3M[6:9, 0:3, 0] = np.nan
+    scan3M[7, 1, 0] = 50.0         # isolated: all its neighbours are NaN
+    outS = textureByPatchCombineCooccur(scan3M, 4, [1, 1, 0], ibsi1.getDirectionOffsets(2),
+                                        dtype=np.float64)
+    level = quantizeForPatchCooccur(scan3M, 4)[4, 4, 0]
+    # Centre of the uniform block: one cell, p = 1
+    assert outS['Energy'][4, 4, 0] == 1.0
+    assert outS['Entropy'][4, 4, 0] == 0.0
+    assert outS['SumAvg'][4, 4, 0] == 2 * level
+    assert outS['Corr'][4, 4, 0] == 0.0
+    # Isolated voxel: every feature 0
+    for name in HARALICK_PATCH_FEATURES:
+        assert outS[name][7, 1, 0] == 0.0, name
+
+
+def _haralickSettings(hParamS):
+    return {'imageType': {'HaralickCooccurance': hParamS},
+            'settings': {'cropToMask': {'method': 'expand', 'size': [3, 3, 3]}},
+            'featureClass': {'firstOrder': {'featureList': ['all']}}}
+
+
+def test_haralick_feature_extraction_names(phantomPlanC, tmp_path):
+    settingsFile = tmp_path / 'haralick.json'
+    base = {'Directionality': 2, 'PatchSize': [2, 2, 0]}
+    for hParamS, prefix in [({'Type': 'Entropy', 'NumLevels': 32},
+                             'haralickcooccurance_Entropy_2d_32levels_patchsize220'),
+                            ({'Type': ['Sum Avg'], 'binWidth': 25},
+                             'haralickcooccurance_SumAvg_2d_binwidth25_patchsize220')]:
+        settingsFile.write_text(json.dumps(_haralickSettings({**base, **hParamS})))
+        featS, __ = ibsi1.computeScalarFeatures(0, 0, str(settingsFile), phantomPlanC)
+        assert f'{prefix}_firstOrder_mean' in featS
+    for badType in [['Entropy', 'Energy'], 'all']:
+        settingsFile.write_text(json.dumps(_haralickSettings({**base, 'Type': badType, 'NumLevels': 32})))
+        with pytest.raises(ValueError, match='single'):
+            ibsi1.computeScalarFeatures(0, 0, str(settingsFile), phantomPlanC)
+
+
+def test_texture_maps_labelled_per_map(phantomPlanC, tmp_path):
+    settingsFile = tmp_path / 'maps.json'
+    settingS = _haralickSettings({'Type': ['Entropy', 'Energy'], 'Directionality': 2,
+                                  'NumLevels': 32, 'PatchSize': [2, 2, 0]})
+    del settingS['featureClass']
+    settingsFile.write_text(json.dumps(settingS))
+    numScans = len(phantomPlanC.scan)
+    texture_utils.generateTextureMapFromPlanC(phantomPlanC, 0, 0, str(settingsFile))
+    labels = [phantomPlanC.scan[k].scanInfo[0].imageType for k in range(numScans, len(phantomPlanC.scan))]
+    del phantomPlanC.scan[numScans:]
+    assert labels == ['HaralickCooccurance_Energy', 'HaralickCooccurance_Entropy']

@@ -1,6 +1,9 @@
 # Module to populate iod elements common between different modalities
 #
 # APA, 4/3/2023
+"""Tags shared by the DICOM objects pyCERR exports: file meta information and the patient,
+study, series, equipment, content and SOP common modules.
+"""
 
 import SimpleITK as sitk
 import os

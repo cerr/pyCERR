@@ -294,10 +294,10 @@ def velocityVectors(result, interval=0, step=None, subsample=2,
         interval (int): which time interval's velocity to show.
         step (int): inner sub-step index (0..nt-1); ``None`` -> time-mean.
         subsample (int): keep every ``subsample``-th voxel per axis (thinning).
-        speedPctile (float): drop vectors below this percentile of |velocity|
+        speedPctile (float): drop vectors below this percentile of ``|velocity|``
             (over the ROI), reducing clutter. 0 keeps all.
         lengthScale (float): multiply velocity (mm/time) to set arrow length.
-        maxVectors (int): hard cap; if exceeded, thin further by |velocity|.
+        maxVectors (int): hard cap; if exceeded, thin further by ``|velocity|``.
 
     Returns:
         dict: ``{'vectors': (m,2,3) ndarray, 'features': {...},

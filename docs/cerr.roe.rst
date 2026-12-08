@@ -12,6 +12,14 @@ cerr.roe.dosimetric\_models module
    :undoc-members:
    :show-inheritance:
 
+cerr.roe.roe\_gui module
+------------------------
+
+.. automodule:: cerr.roe.roe_gui
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 Module contents
 ---------------
 

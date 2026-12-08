@@ -191,9 +191,9 @@ Patch-wise Haralick maps
 The ``HaralickCooccurance`` filter maps local texture voxel by voxel. For each
 voxel it builds one grey level co-occurrence matrix (GLCM) from the voxel
 pairs in a patch centred on it, combining all directions, and reduces the
-matrix to Haralick features. It is a port of CERR's
-``textureByPatchCombineCooccur.m`` and gives the same values, apart from the
-patch edge handling noted below. The maps feed the
+matrix to Haralick features. The features follow the definitions of the
+scalar GLCM features, and the maps agree with ITK's patch-wise co-occurrence
+filter (see "Validation against ITK"). The maps feed the
 :doc:`inter-site tumor heterogeneity <tumor_heterogeneity>` features.
 
 Parameters
@@ -208,16 +208,18 @@ Parameters
    * - ``Type``
      - ``"all"``, or a list chosen from ``"Energy"``, ``"Entropy"``,
        ``"Sum Avg"``, ``"Correlation"``, ``"Homogeneity"``, ``"Contrast"``,
-       ``"Cluster Shade"``, ``"Cluster Promincence"`` (spelled as in CERR) and
+       ``"Cluster Shade"``, ``"Cluster Promincence"`` (note the spelling) and
        ``"Haralick Correlation"``. Only the selected maps are computed.
    * - ``Directionality``
-     - ``1``: 13 directions in 3D. ``2``: 4 in-plane directions.
+     - ``1``: 13 directions in 3D. ``2``: 4 in-plane directions. The 3D
+       directions only add pairs across slices when the patch spans slices:
+       with ``PatchSize`` ``[r, c, 0]``, ``1`` gives the same maps as ``2``.
    * - ``NumLevels``
-     - Number of grey levels. Intensities are mapped linearly onto 1 to
-       ``NumLevels`` and rounded, as MATLAB's ``graycomatrix`` does.
+     - Number of grey levels (see "Grey levels" below).
    * - ``binWidth``
-     - Fixed bin width in image units (for example 5 HU), used when
-       ``NumLevels`` is not given. Bins start at the minimum intensity.
+     - Fixed bin width in image units, for example 5 HU (see "Grey levels"
+       below). Give ``NumLevels`` or ``binWidth``; with both, ``NumLevels``
+       is used.
    * - ``minIntensity``, ``maxIntensity``
      - Optional clipping range for quantization. The default is the range of
        the image region being filtered: the bounding box, or the structure
@@ -226,7 +228,7 @@ Parameters
      - Patch **radius** in voxels, ``[rows, cols, slices]``. ``[2, 2, 0]`` is a
        5 x 5 in-plane patch and ``[5, 5, 0]`` an 11 x 11 x 1 patch.
    * - ``RestrictToStructureMask``
-     - ``false`` (default, as in CERR): compute every voxel of the structure's
+     - ``false`` (default): compute every voxel of the structure's
        bounding box, quantized over that box. ``true``: compute only the
        voxels of the structure, with grey levels set by the intensities
        inside it, so 32 levels span the tumor's range rather than the
@@ -241,10 +243,89 @@ Parameters
        and can be at most ``NUMBA_NUM_THREADS``, which numba fixes when it is
        first imported.
 
-The output keys are ``Energy``, ``Entropy``, ``SumAvg``, ``Corr``,
-``InvDiffMom`` (homogeneity), ``Contrast``, ``ClustShade``,
-``ClustProminence`` and ``HaralCorr``. Maps are single precision, as in
-CERR; the features are computed in double precision before being stored.
+Maps are single precision; the features are computed in double
+precision before being stored.
+
+Grey levels
+~~~~~~~~~~~
+
+Intensities are first clipped to ``[minIntensity, maxIntensity]``, by default
+the range of the region (bounding box or structure). With ``NumLevels``
+(:math:`N`) they are mapped linearly onto 1 to :math:`N` and rounded; with
+``binWidth`` (:math:`w`) bins start at
+the minimum:
+
+.. math::
+
+   q = \operatorname{round}\!\left(1 + (N - 1)\,\frac{x - x_{\min}}{x_{\max} - x_{\min}}\right)
+   \qquad\text{or}\qquad
+   q = \left\lfloor \frac{x - x_{\min}}{w} \right\rfloor + 1
+
+This differs from ``binNum`` in radiomics settings files, which divides the
+range into :math:`N` equal bins (IBSI), so 32 levels here and ``"binNum": 32``
+there bin the same intensities differently. A fixed bin width bins them the
+same way in both.
+
+Features
+~~~~~~~~
+
+:math:`P(i, j)` is the patch's co-occurrence matrix, symmetric and divided
+by its total so that it sums to 1, with grey levels :math:`i, j = 1, \dots,
+N_g`. :math:`p_x(i) = \sum_j P(i, j)` is its marginal, :math:`\mu = \sum_i
+i\, p_x(i)` and :math:`\sigma^2 = \sum_i (i - \mu)^2 p_x(i)`. These are the
+definitions of the scalar GLCM features in :doc:`radiomics`, computed from
+one matrix with all directions merged (``"avgType": "texture"``):
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 20 34 26
+
+   * - ``Type``
+     - Output key
+     - Definition
+     - Scalar GLCM feature
+   * - ``"Energy"``
+     - ``Energy``
+     - :math:`\sum_{i,j} P(i,j)^2`
+     - ``energy``
+   * - ``"Entropy"``
+     - ``Entropy``
+     - :math:`-\sum_{P(i,j) > 0} P(i,j) \log_2 P(i,j)`
+     - ``jointEntropy``
+   * - ``"Sum Avg"``
+     - ``SumAvg``
+     - :math:`\sum_{i,j} (i + j)\, P(i,j)`
+     - ``sumAvg``
+   * - ``"Correlation"``
+     - ``Corr``
+     - :math:`\sum_{i,j} (i - \mu)(j - \mu)\, P(i,j) / \sigma^2`
+     - ``corr``
+   * - ``"Homogeneity"``
+     - ``InvDiffMom``
+     - :math:`\sum_{i,j} P(i,j) / (1 + (i - j)^2)`
+     - ``invDiffMom``
+   * - ``"Contrast"``
+     - ``Contrast``
+     - :math:`\sum_{i,j} (i - j)^2\, P(i,j)`
+     - ``contrast``
+   * - ``"Cluster Shade"``
+     - ``ClustShade``
+     - :math:`\sum_{i,j} (i + j - 2\mu)^3\, P(i,j)`
+     - ``clustShade``
+   * - ``"Cluster Promincence"``
+     - ``ClustProminence``
+     - :math:`\sum_{i,j} (i + j - 2\mu)^4\, P(i,j)`
+     - ``clustPromin``
+   * - ``"Haralick Correlation"``
+     - ``HaralCorr``
+     - :math:`\bigl(\sum_{i,j} i\,j\,P(i,j) - \mu_x^2\bigr) / \sigma_x^2`, with
+       :math:`\mu_x = 1/N_g` and :math:`\sigma_x^2 = \frac{1}{N_g}\sum_i
+       (p_x(i) - \mu_x)^2`
+     - ``haralickCorr``
+
+``Type`` also accepts the output keys (``"SumAvg"``, ``"InvDiffMom"`` and so
+on). A voxel whose patch has no valid voxel pair gets 0 for every feature,
+and the two correlations are 0 where their variance is 0 (a uniform patch).
 
 Example: a structure's bounding box
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -301,6 +382,9 @@ the outline.
                                                      'haralick_body.json')
    mapNumV = range(numScans, len(planC.scan))   # one new scan per selected feature
 
+Each new scan is labelled with the filter and feature, for example
+``HaralickCooccurance_Entropy`` in ``planC.scan[n].scanInfo[0].imageType``.
+
 The same call on arrays:
 
 .. code-block:: python
@@ -310,6 +394,33 @@ The same call on arrays:
 
    mapS = textureByPatchCombineCooccur(scan3M, None, [2, 2, 0], getDirectionOffsets(2),
                                        binWidth=5, structureMask3M=body3M, numThreads=8)
+
+Features from the maps
+~~~~~~~~~~~~~~~~~~~~~~
+
+In a radiomics settings file, ``HaralickCooccurance`` under ``imageType``
+computes the requested features (for example first-order statistics) from
+one map inside the structure. Give a single ``Type`` per entry, and list
+several parameter sets for several maps:
+
+.. code-block:: json
+
+   "imageType": {
+     "HaralickCooccurance": [
+       {"Type": "Entropy", "Directionality": 2, "NumLevels": 32, "PatchSize": [2, 2, 0]},
+       {"Type": "Contrast", "Directionality": 2, "binWidth": 25, "PatchSize": [2, 2, 0]}
+     ]
+   }
+
+The keys record the settings:
+
+.. code-block:: text
+
+   haralickcooccurance_Entropy_2d_32levels_patchsize220_firstOrder_mean
+   haralickcooccurance_Contrast_2d_binwidth25_patchsize220_firstOrder_mean
+
+A list of types or ``"all"`` raises an error, since the features need one
+map.
 
 Speed
 ~~~~~
@@ -323,29 +434,79 @@ levels):
 
 .. list-table::
    :header-rows: 1
-   :widths: 52 16 16 16
+   :widths: 60 20 20
 
    * - Volume
      - 1 thread
      - 2 threads
-     - ITK
    * - Phantom GTV bounding box, 99 x 100 x 26
      -
      - 0.3 s
-     - 90 s
    * - 512 x 512 x 100 CT, all 9 maps
      - 68 s
      - 37 s
-     -
    * - Same CT, body outline only (23% of voxels)
      - 16 s
      - 9 s
-     -
 
 The time drops nearly in proportion to the number of threads. The first call
 in a new environment compiles the kernel, which takes a few seconds; the
 compiled kernel is cached on disk. Nine maps of a 512 x 512 x 200 CT take 1.9
 GB as single precision, so select only the features you need.
+
+Compared with ITK
+^^^^^^^^^^^^^^^^^
+
+ITK's ``CoocurrenceTextureFeaturesImageFilter`` clears an :math:`N_g 	imes
+N_g` histogram for every voxel, counts the patch's pairs into it, and reads all
+:math:`N_g^2` cells to compute the features, so its time per voxel grows with
+the square of the number of grey levels. A 5 x 5 patch with 4 directions has
+only about 160 counted pairs, however many levels there are. pyCERR's kernel
+keeps one count array per thread, records which cells a voxel's pairs touch,
+computes the features from those cells only and resets just them, so its time
+per voxel depends on the number of pairs, not on :math:`N_g`.
+
+The advantage therefore grows with the number of grey levels. Measured on 10
+slices of the phantom's GTV bounding box (99 x 100), 5 x 5 patches, 4
+directions, both on 2 threads:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 25 25 25
+
+   * - Grey levels
+     - ITK
+     - pyCERR
+     - pyCERR faster by
+   * - 14
+     - 0.20 s
+     - 0.055 s
+     - 4 x
+   * - 27
+     - 0.26 s
+     - 0.062 s
+     - 4 x
+   * - 53
+     - 0.89 s
+     - 0.11 s
+     - 8 x
+   * - 106
+     - 2.4 s
+     - 0.10 s
+     - 24 x
+   * - 211
+     - 9.7 s
+     - 0.13 s
+     - 77 x
+   * - 422
+     - 37 s
+     - 0.17 s
+     - 215 x
+
+From about 100 levels upwards ITK's time roughly quadruples each time the
+levels double. At the small level counts common in practice (32 to 64), the
+difference is a few times, which comes from the compiled per-voxel loop
+rather than from the number of levels.
 
 How the maps are computed
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -353,20 +514,56 @@ How the maps are computed
 * For each direction, a voxel pair counts only when both voxels are inside the
   patch and inside the image, and neither is NaN. Pairs are counted in both
   orders, so the matrix is symmetric.
-* Counts are divided by their total plus 10\ :sup:`-5`, as in CERR.
-* CERR's MATLAB code counts some spurious pairs for voxels within one patch
-  radius of the bounding box edge, and handles non-square in-plane patches
-  incorrectly. pyCERR counts only valid pairs, so maps differ from CERR's
-  near the box edge.
+* Counts are divided by their total, so :math:`P` sums to 1. Where a feature
+  is undefined it is set explicitly (see "Features").
+* The maps are tested against a direct per-voxel GLCM calculation in
+  ``tests/test_inter_tumor_heterogeneity.py``.
 
-The maps are tested against a direct per-voxel GLCM calculation in
-``tests/test_inter_tumor_heterogeneity.py``. They also agree with ITK's
-``CoocurrenceTextureFeaturesImageFilter`` (``itk-texturefeatures``) to single
-precision for energy, entropy, homogeneity, contrast and cluster prominence,
-once ITK is given each offset in both signs and the image is padded with
-masked-out voxels. ITK's correlation divides by the variance squared and its
-Haralick correlation uses 0-based grey levels, so those two differ from
-CERR's by definition.
+Validation against ITK
+~~~~~~~~~~~~~~~~~~~~~~
+
+ITK computes the same kind of maps with ``CoocurrenceTextureFeaturesImageFilter``
+(package ``itk-texturefeatures``). Its conventions differ in three ways, which
+have to be matched for a like-for-like comparison:
+
+* ITK counts each pair in one direction only, so it is given every offset and
+  its negation, which yields the symmetric matrix.
+* At the image edge ITK reads outside voxels through a boundary condition and
+  stops an offset early, so the image is padded by the patch radius plus one
+  with voxels outside ITK's mask.
+* ITK bins intensities as :math:`\lfloor (x - x_{\min}) / w \rfloor`, the same
+  as ``binWidth`` here when its histogram minimum is the image minimum and its
+  maximum is the minimum plus :math:`N_g w`.
+
+Set up this way, the maps were compared at every voxel on five
+configurations: three random volumes (5 x 5 in-plane patches, 3 x 3 x 3
+patches with 13 directions, and a 3 x 5 patch) and the phantom's GTV bounding
+box on CT (99 x 100 x 26 voxels, 5 HU bins, 422 grey levels, 5 x 5 patches;
+and 25 HU bins with 3 x 3 x 3 patches):
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Feature
+     - Largest difference from ITK
+   * - Energy, entropy, homogeneity, contrast
+     - 2 x 10\ :sup:`-7` relative
+   * - Cluster prominence
+     - 1.2 x 10\ :sup:`-5` relative
+   * - Cluster shade
+     - 3 x 10\ :sup:`-7` of the map's range (relative differences grow
+       where the shade crosses zero)
+   * - Correlation, Haralick correlation
+     - Different by definition: ITK's correlation divides by the variance
+       squared, and its Haralick correlation uses grey levels counted from 0.
+       ITK's own values match a direct GLCM calculation with its definitions
+       to 3 x 10\ :sup:`-6`.
+
+ITK stores the matrix in single precision, which accounts for the remaining
+differences. ``tests/test_patch_glcm_itk.py`` repeats the comparison on
+random volumes when ``itk-texturefeatures`` is installed and is skipped
+otherwise. For the speed of the two, see "Compared with ITK" under "Speed".
 
 Features from filtered images
 -----------------------------

@@ -1,3 +1,5 @@
+"""Unique identifiers for pyCERR objects.
+"""
 import random
 from datetime import datetime
 

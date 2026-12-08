@@ -281,7 +281,7 @@ def buildCommand(repoPath, modelName, userInputs, entrypoint):
 
 
 def normalizeLabels(labels):
-    """Output file pattern -> {label value: structure name} from either form of a model's labels:
+    """Output file pattern -> {label value: structure name} from either form of a model's labels::
 
         {label1: 'struct_name1', label2: 'struct_name2'}              one label map per case, <case>_seg.nii.gz (OR)
         {'*_file_pattern1.*': {label1: 'struct_name1'},               several outputs per case, '*' standing for
@@ -360,11 +360,12 @@ def findOutputs(outputPath, patterns, caseName=None):
 def importSeg(model, installDir, outputPath, scanNum, planC, caseName=None):
     """
     Import segmentations from the model's output directory into planC.
-    Note: Loads <case>_<MODEL>_RTSTRUCT.dcm for DICOM inputs and
-          <case>_seg.nii.gz (with label names from JSON) for NIfTI inputs.
-          A model with several outputs per case lists them in labels by file pattern
-          (see normalizeLabels); all are loaded, .dcm files as RTSTRUCTs and .nii.gz files with
-          the pattern's labels.
+
+    Loads ``<case>_<MODEL>_RTSTRUCT.dcm`` for DICOM inputs and ``<case>_seg.nii.gz`` (with
+    label names from JSON) for NIfTI inputs. A model with several outputs per case lists them
+    in labels by file pattern (see ``normalizeLabels``); all are loaded, ``.dcm`` files as
+    RTSTRUCTs and ``.nii.gz`` files with the pattern's labels.
+
     Args:
         model (int or str): Model number or name (see install_utils.listModels).
         installDir (str): Path to model install directory.

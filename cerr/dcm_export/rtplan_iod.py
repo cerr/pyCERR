@@ -1,6 +1,8 @@
 # Module to export treatment plan (Beams) to RTPLAN DICOM
 #
 # APA, 7/3/2026
+"""Export a ``planC.beams`` object (treatment plan) to an RTPLAN DICOM file.
+"""
 
 from datetime import datetime
 import numpy as np

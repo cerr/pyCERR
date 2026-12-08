@@ -1,3 +1,11 @@
+"""Radiotherapy outcome (NTCP/TCP) models evaluated from DVHs.
+
+Model definitions are JSON files in ``cerr/roe/model_parameters`` (:func:`listModels`).
+:func:`run` evaluates a model for a plan, with fractionation correction where the model
+asks for it; :func:`runFromPredictors` evaluates it from precomputed predictor values. The
+model forms are linear, LKB, logistic, Appelt-corrected logistic, Cox proportional hazards,
+bi-exponential and lung BED/TCP. See the :doc:`/user_guide/roe` guide.
+"""
 import copy
 import json
 import math
@@ -22,10 +30,12 @@ DVH_METRICS = {"meanDose": meanDose, "minDose": minDose, "maxDose": maxDose, "Dx
 def linearFn(paramDict, doseBinsV, volHistV):
     """
     Evaluate linear dosimetric model.
+
     Args:
           paramDict: Dictionary specifying slope and intercept.
           doseBinsV: Vector of dose bins.
           volHistV:  Vector of volumes corresponding to dose bins.
+
     Returns:
           NTCP using linear model.
     """
@@ -55,10 +65,12 @@ def linearFn(paramDict, doseBinsV, volHistV):
 def LKBFn(paramDict, doseBinsV, volHistV):
     """
     Evaluate LKB model.
+
     Args:
           paramDict: Dictionary specifying D50, m, and n.
           doseBinsV: Vector of dose bins.
           volHistV:  Vector of volumes corresponding to dose bins.
+
     Returns:
           NTCP using LKB model.
     """
@@ -86,10 +98,12 @@ def LKBFn(paramDict, doseBinsV, volHistV):
 def logitFn(paramDict, doseBinList, volHistList):
     """
     Evaluate logistic dosimetric model.
+
     Args:
           paramDict: Dictionary specifying predictors and coefficients.
           doseBinList: List of dose bins for input structures.
           volHistList: List of volumes corresponding to dose bins.
+
     Returns:
           NTCP using logistic model.
     """
@@ -162,10 +176,12 @@ def appeltLogit(paramDict, doseBinList, volHistList):
     Ref: Ane L. Appelt, Ivan R. Vogelius, Katherina P. Farr, Azza A. Khalil & Søren
     M. Bentzen (2014) Towards individualized dose constraints: Adjusting the QUANTEC
     radiation pneumonitis model for clinical risk factors, Acta Oncologica, 53:5, 605-612.
+
     Args:
           paramDict: Dictionary specifying predictors and associated coefficients.
           doseBinList: List of dose bins.
           volHistList: List of volumes corresponding to dose bins.
+
     Returns:
           NTCP using logistic model, following Appelt correction.
     """
@@ -249,6 +265,7 @@ def appeltLogit(paramDict, doseBinList, volHistList):
 def coxFn(paramDict, doseBinList, volHistList):
     """
     Evaluate Cox Proportional Hazards model.
+
     Args:
           paramDict: Dictionary specifying baseline hazard, predictors and coefficients.
                      An optional 'outputType' entry selects what is returned:
@@ -257,6 +274,7 @@ def coxFn(paramDict, doseBinList, volHistList):
                      the event is returned.
           doseBinList: List of dose bins for input structures.
           volHistList: List of volumes corresponding to dose bins.
+
     Returns:
           Actuarial probability or NTCP using Cox model, or the hazard or
           survival probability when 'outputType' asks for it.
@@ -344,11 +362,13 @@ def coxFn(paramDict, doseBinList, volHistList):
 def biexpFn(paramDict, doseBinList, volHistList):
     """
     Evaluate bi-exponential model.
+
     Args:
           paramDict: Dictionary specifying clear
           predictors and coefficients.
           doseBinList: List of dose bins for input structures.
           volHistList: List of volumes corresponding to dose bins.
+
     Returns:
           NTCP using biexponential model.
     """
@@ -424,6 +444,7 @@ def lungBED(paramDict, doseBinsV, volHistV):
           paramDict: Dictionary specifying D50, m, and n.
           doseBinsV: Vector of dose bins.
           volHistV:  Vector of volumes corresponding to dose bins.
+
     Returns:
           Lung BED.
     """
@@ -464,10 +485,12 @@ def lungTCP(paramDict, doseBinsV, volHistV):
     Function to compute lung TCP.
     Ref. Jeong J. et al. Modeling the cellular response of lung cancer to radiation therapy for a
     broad range of fractionation schedules. Clin. Cancer Res. 2017; 23: pp. 5469-5479.
+
     Args:
           paramDict: Dictionary specifying D50, m, and n.
           doseBinsV: Vector of dose bins.
           volHistV:  Vector of volumes corresponding to dose bins.
+
     Returns:
           Lung TCP.
     """
@@ -815,9 +838,11 @@ def lungTCP(paramDict, doseBinsV, volHistV):
 #===========================================
 def getTreatmentSchedule(nFrx, scheduleType):
     """Return RT treatment days for a given no. of fractions and schedule type.
+
     Args:
           nFrx: No. of fractions
           scheduleType: Supported values: 'weekday' ,'primershot','primershotopt'.
+
     Returns:
           Treatment days
     """
@@ -859,6 +884,7 @@ def getTreatmentSchedule(nFrx, scheduleType):
 
 def getModelDir():
     """Get path to ROE directory with model parameters.
+
     Returns:
         modelPath (pathlib.Path): Path to ROE directory with model parameters.
 """
@@ -891,6 +917,7 @@ def mapModelToFile(modelName):
 
     Args:
         modelName (str) : Name of dosimetric model.
+
     Returns:
         str : Path to JSON parameter file.
     """
@@ -933,6 +960,7 @@ def checkMissingPredictors(paramDict):
 def getCorrectedDVbins(modelFile, doseNum, planC, fSizeIn=None, fNumIn=None, binWidth=0.05, mode=None):
     """
     Returns corrected dose bins and associated vol. histograms for structures involved.
+
     Args:
         modelFile: Path to JSON file describing model parameters, or a
             dictionary of model parameters.
@@ -1035,6 +1063,7 @@ def run(modelFile, doseNum, planC, fSizeIn=None, fNumIn=None, binWidth=0.05, mod
           fNumIn (int): Fraction no. of input plan.
           binWidth (float): Bin width for DVH calculation. Default:0.05.
           mode: Set to 'test' for unit tests using single-voxel structures.
+
     Returns:
         Model-based NTCP.
 

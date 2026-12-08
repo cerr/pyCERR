@@ -1690,7 +1690,9 @@ def importDoseArray(dose3M, xV, yV, zV, planC, assocScanNum, doseInfo=None):
     # Populate dose metadata
     dose_meta.imageType = 'DOSE'
     dose_meta.dateWritten = currentDate
-    #dose_meta.frameOfReferenceUID =  ?
+    if assocScanNum is not None:
+        # The dose is on its scan's grid, so it shares the scan's frame of reference.
+        dose_meta.frameOfReferenceUID = planC.scan[assocScanNum].scanInfo[0].frameOfReferenceUID
     dose_meta.doseArray = dose3M
     dose_meta.zValues = zV
     dose_meta.verticalGridInterval = dy

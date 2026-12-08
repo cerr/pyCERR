@@ -121,6 +121,20 @@ of `docs/` made by `tools/build_pycerr_skill.py` - edit `docs/`, not the copies.
 - `training_data/` is private and git-ignored. Never copy its examples into `skills/`; the build
   script refuses to write a skill with examples inside the repository.
 
+## Patient data (PHI)
+
+Never put protected health information in tracked files: no patient names,
+MRNs or record-number folder names, scan dates in paths, or institutional study
+UIDs, including in commented-out paths, test fixtures, notebook outputs and
+screenshots. Use the bundled phantom (`cerr/datasets`) or made-up values in
+examples and tests. `cerr/scripts/` is git-ignored except for the listed example
+scripts, because local analysis scripts there have held real data paths.
+
+`tools/check_phi.py` scans for these patterns; CI runs it on every tracked file
+(`python tools/check_phi.py --all`). Enable the pre-commit hook once per clone
+with `git config core.hooksPath tools/git-hooks`. Do not bypass it with
+`--no-verify`; mark a genuine false positive with `phi-ok` on that line.
+
 ## CI
 
 GitHub Actions (`.github/workflows/python-package.yml`) runs linting and pytest on Python 3.9–3.13 (Ubuntu), the versions `requires-python` and the classifiers in `pyproject.toml` declare. Tests download reference data from external URLs; network access is required for the test suite.

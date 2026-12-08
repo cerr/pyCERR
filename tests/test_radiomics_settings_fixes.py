@@ -159,3 +159,10 @@ def test_shape_uses_orientation_of_requested_scan(planC, tmp_path):
     finally:
         planC.scan.pop(0)
     assert got['original_shape_volume'] == expected['original_shape_volume']
+
+
+@pytest.mark.parametrize('kernelSize, expected', [([5, 5, 5], 'mean_kernel_size5x5x5'),
+                                                  ([3, 3], 'mean_kernel_size3x3'),
+                                                  ([5, 5, 0], 'mean_kernel_size5x5')])
+def test_mean_feature_key(kernelSize, expected):
+    assert ibsi1.createFieldNameFromParameters('Mean', {'KernelSize': kernelSize}) == expected

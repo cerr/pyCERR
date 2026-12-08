@@ -1,3 +1,5 @@
+"""CERR's ``planC.IM`` container for IMRT plans, kept for compatibility (see :class:`IM`).
+"""
 from dataclasses import dataclass, field
 import numpy as np
 import os
@@ -23,6 +25,16 @@ def get_empty_np_array():
 
 @dataclass
 class IM:
+    """Container for an IMRT plan in CERR's ``planC.IM`` layout.
+
+    Kept for compatibility with CERR. pyCERR's IMRT planning module stores its plans in
+    ``planC.im`` as :class:`cerr.imrtp.imrtp_problem.IMRTProblem` objects instead.
+
+    Attributes:
+        IMSetup (dict): Plan setup.
+        IMDosimetry (dict): Dose-calculation results.
+        IMUID (str): Unique identifier.
+    """
     IMSetup: dict = field(default_factory=list)
     IMDosimetry: dict = field(default_factory=list)
     IMUID: str = ""

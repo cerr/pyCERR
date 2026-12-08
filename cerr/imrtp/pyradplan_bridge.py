@@ -6,11 +6,13 @@ Bridge between pyCERR's ``planC`` container and pyRadPlan
 calculation and fluence optimization.
 
 The bridge converts:
-    * ``planC.scan[scanNum]``       -> pyRadPlan ``CT`` (SimpleITK, DICOM mm),
-    * ``planC.structure[...]``      -> pyRadPlan ``StructureSet`` (VOIs + objectives),
-    * ``planC.beams[beamsNum]``     -> pyRadPlan ``Plan`` (``prop_stf`` from the
-      first control point of each treatment beam: gantry / couch angles,
-      isocenter and nominal energy, as in ``cerr.imrtp.dosecalc.rtplan``),
+
+* ``planC.scan[scanNum]`` -> pyRadPlan ``CT`` (SimpleITK, DICOM mm),
+* ``planC.structure[...]`` -> pyRadPlan ``StructureSet`` (VOIs + objectives),
+* ``planC.beams[beamsNum]`` -> pyRadPlan ``Plan`` (``prop_stf`` from the
+  first control point of each treatment beam: gantry / couch angles,
+  isocenter and nominal energy, as in ``cerr.imrtp.dosecalc.rtplan``),
+
 and imports the resulting dose cube back as a new element of ``planC.dose``.
 The sparse beamlet dose-influence matrix (``dij``) is returned to the caller.
 
@@ -31,7 +33,8 @@ Limitations (same as the QIB recompute path): MLC leaf sequences, wedges
 and per-beam metersets of the RTPLAN are *not* reproduced -- the plan
 geometry is re-planned with pyRadPlan beamlets.
 
-Requires the optional dependency ``pyRadPlan`` (``pip install pyRadPlan``).
+Requires the optional dependency ``pyRadPlan`` 0.9.0 (``pip install pyRadPlan==0.9.0``).
+pyRadPlan 0.10 changed what its optimizer returns and is not supported.
 
 This file is part of pyCERR and is distributed under the terms of the
 Lesser GNU Public License (same terms as CERR).
@@ -66,7 +69,7 @@ def _requirePyRadPlan():
     if not _PYRADPLAN_AVAILABLE:
         raise ImportError(
             'pyRadPlan is required for cerr.imrtp.pyradplan_bridge. '
-            'Install it with "pip install pyRadPlan". Original error: %s'
+            'Install it with "pip install pyRadPlan==0.9.0". Original error: %s'
             % _PYRADPLAN_IMPORT_ERROR)
 
 

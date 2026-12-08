@@ -1,3 +1,5 @@
+"""Smoothing of structure contours, slice by slice.
+"""
 import numpy as np
 from cerr import plan_container as pc
 from cerr.utils import uid

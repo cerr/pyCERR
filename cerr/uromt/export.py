@@ -1,6 +1,6 @@
 """Export urOMT Eulerian maps to NIfTI on the scan grid.
 
-Each per-interval scalar map (speed, effSpeed, rate, Peclet, |flux|) is placed
+Each per-interval scalar map (speed, effSpeed, rate, Peclet, ``|flux|``) is placed
 back into the full scan grid (so it aligns with the scan in any NIfTI viewer)
 and written as an **individual 3-D NIfTI file per metric per time interval**,
 using the scan's SimpleITK geometry - the same path pyCERR's ``scan.saveNii``

@@ -1,3 +1,6 @@
+"""Radiotherapy outcome (NTCP/TCP) models and the ROE GUI; see :doc:`/user_guide/roe`."""
+
+
 def launch(*args, **kwargs):
     """Launch the ROE GUI (requires the ``viewer`` extra).
 

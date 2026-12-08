@@ -26,6 +26,9 @@ viewer, napari viewer and ANTs registration are optional extras:
    pip install "pycerr[napari]"       # napari 2D/3D viewer
    pip install "pycerr[ants]"         # ANTs registration
 
+:doc:`installation` covers the other extras, Qt versions, Colab and
+development installs.
+
 Load a DICOM directory
 ----------------------
 

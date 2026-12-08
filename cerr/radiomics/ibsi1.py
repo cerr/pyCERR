@@ -595,12 +595,27 @@ def createFieldNameFromParameters(imageType, settingS):
         if len(kernelSize)==2 or kernelSize[2]==0:
             fieldName = f"{imageType}_kernel_size{settingS['KernelSize'][0]}x{settingS['KernelSize'][1]}"
         else:
-            fieldName = f"{imageType}_kernel_size{settingS['KernelSize'][0]}\
-                        x{settingS['KernelSize'][1]}x{settingS['KernelSize'][2]}"
+            fieldName = (f"{imageType}_kernel_size{settingS['KernelSize'][0]}"
+                         f"x{settingS['KernelSize'][1]}x{settingS['KernelSize'][2]}")
     elif imageType == 'haralickcooccurance':
+        # Features need one map: a single Type (a string or a one-item list)
+        typeC = [settingS['Type']] if isinstance(settingS['Type'], str) else list(settingS['Type'])
+        if len(typeC) != 1 or typeC[0].strip().lower() == 'all':
+            raise ValueError("For feature extraction, HaralickCooccurance needs a single 'Type', "
+                             f"e.g. 'Entropy'; got {settingS['Type']!r}. Add one imageType entry "
+                             "per Haralick feature.")
+        typeStr = typeC[0].replace(' ', '')
         dirC = ['3d', '2d']
         dirType = dirC[int(settingS['Directionality']) - 1]  # 1: 3d, 2: 2d (getDirectionOffsets)
-        settingsStr = f"{settingS['Type']}_{dirType}_{settingS['NumLevels']}levels_patchsize" \
+        numLevels = settingS.get('NumLevels')
+        binWidth = settingS.get('binWidth', settingS.get('BinWidth'))
+        if numLevels not in (None, []):
+            quantStr = f"{numLevels}levels"
+        elif binWidth not in (None, []):
+            quantStr = f"binwidth{binWidth}"
+        else:
+            raise ValueError("HaralickCooccurance needs 'NumLevels' or 'binWidth'")
+        settingsStr = f"{typeStr}_{dirType}_{quantStr}_patchsize" \
                    f"{settingS['PatchSize'][0]}{settingS['PatchSize'][1]}" \
                    f"{settingS['PatchSize'][2]}"
         fieldName = f"{imageType}_{settingsStr}"

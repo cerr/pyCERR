@@ -56,13 +56,13 @@ Features (mirroring the classic CERR slice viewer):
     overlays (checked beams): the per-slice field cross-section in each 2D
     view (updates as you scroll) and the full field pyramid in the 3D view
 
-Requirements:
-  pip install "pycerr[viewer]"   -- Qt binding + pyvista/pyvistaqt 3D view
-                                    (the base pycerr install is Qt-free)
-  -- or add your local pyCERR checkout to sys.path (see PYCERR_PATH below).
+Requirements: ``pip install "pycerr[viewer]"`` (a Qt binding and pyvista/pyvistaqt for the
+3D view; the base pycerr install is Qt-free), or add your local pyCERR checkout to
+``sys.path`` (see ``PYCERR_PATH`` below).
 
-Run:
-  python -m cerr.viewer.pycerr_gui [optional: path to DICOM directory]
+Run::
+
+    python -m cerr.viewer.pycerr_gui [optional: path to DICOM directory]
 """
 
 from cerr.viewer.pycerr_gui.common import *  # noqa: F401,F403

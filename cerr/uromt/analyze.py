@@ -33,7 +33,7 @@ _PECLET_FLOOR_FRAC = 0.1     # Peclet denom floor as a fraction of ROI-median di
 
 
 def _pecletDenomFloor(dif, roi, frac=None):
-    """Robust additive floor for the Peclet denominator |sigma grad log rho|:
+    """Robust additive floor for the Peclet denominator ``|sigma grad log rho|``:
     a fraction of the typical (ROI-median) diffusive speed. Without it, voxels
     in smooth-density regions (dif -> 0) produce enormous Peclet spikes (the old
     1e-8 floor let them explode), giving a salt-and-pepper / patchy map.
@@ -65,7 +65,7 @@ def _gradLog(rho3, h):
 
 def _stepFields(v3N, rhoN, n, h, sigma):
     """For one (velocity, density) step return effective velocity v_eff (3,N),
-    advective speed |v| (N,), diffusive speed |sigma grad log rho| (N,)."""
+    advective speed ``|v|`` (N,), diffusive speed ``|sigma grad log rho|`` (N,)."""
     rho3 = rhoN.reshape(n, order="F")
     vdiff = sigma * _gradLog(rho3, h)                  # (3,N)
     vEff = v3N - vdiff
@@ -158,8 +158,8 @@ def runEULA(result, maskOnly=True, pecletFloor=None):
             :func:`_pecletDenomFloor`.
 
     Returns:
-        dict ``Eul`` with flattened (N,) maps ``speed`` (mean |v|), ``rate``
-        (mean r), ``peclet`` (mean |v|/|diffusion|), the mean flux vector
+        dict ``Eul`` with flattened (N,) maps ``speed`` (mean ``|v|``), ``rate``
+        (mean r), ``peclet`` (mean ``|v|``/``|diffusion|``), the mean flux vector
         ``flux`` (3,N) = per-interval time INTEGRAL sum(rho * v_eff) over each
         interval's nt sub-steps, averaged across intervals (matches the
         reference EulerFlux convention; scales with nt), their 3-D reshapes
@@ -218,14 +218,14 @@ def runEULAIntervals(result, maskOnly=True, pecletFloor=None):
     sub-steps), as the MATLAB ``runEULA`` writes one set of maps per time
     interval. Returns lists (one entry per interval) of 3-D ROI-grid arrays.
 
-    Keys: ``speed`` (|v|, advective), ``effSpeed`` (|v_eff|, flux velocity),
-    ``rate`` (r), ``peclet`` (|v|/|diffusion|), ``flux`` (rho*v_eff, list of
+    Keys: ``speed`` (``|v|``, advective), ``effSpeed`` (``|v_eff|``, flux velocity),
+    ``rate`` (r), ``peclet`` (``|v|``/``|diffusion|``), ``flux`` (rho*v_eff, list of
     (3,*n)), ``rho`` (density); plus grid metadata.
 
     Correspondence with the reference MATLAB maps (verified voxel-wise against
     saved reference output using its own recovered (u, r)):
 
-    * ``EulerS``  == ``speed``, the **raw** velocity magnitude |v| -- *not*
+    * ``EulerS``  == ``speed``, the **raw** velocity magnitude ``|v|`` -- *not*
       ``effSpeed``. (Matches at corr 1.0000, median ratio 1.000; ``effSpeed``
       only agrees to ~0.4% here because this data is advection-dominated.)
     * ``EulerR``  == ``rate``, ``EulerPe`` == ``peclet``, ``EulerRho`` == ``rho``.
@@ -238,7 +238,7 @@ def runEULAIntervals(result, maskOnly=True, pecletFloor=None):
     Args:
         result (dict): solveUROMT output.
         maskOnly (bool): Zero the maps outside the ROI mask (default True).
-        pecletFloor (float or None): Floor on |diffusion| in the Peclet ratio; default the run's
+        pecletFloor (float or None): Floor on ``|diffusion|`` in the Peclet ratio; default the run's
             setting.
 
     Returns:

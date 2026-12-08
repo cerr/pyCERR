@@ -1,0 +1,12 @@
+#!/bin/sh
+# Block commits that contain possible protected health information (PHI).
+# Enable once per clone:  git config core.hooksPath tools/git-hooks
+# See tools/check_phi.py for what is checked and how to mark a false positive.
+for candidate in python3 python py; do
+    # Skip interpreters that exist but do not run (e.g. the Windows Store stub).
+    if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c "" >/dev/null 2>&1; then
+        exec "$candidate" "$(git rev-parse --show-toplevel)/tools/check_phi.py" --staged
+    fi
+done
+echo "pre-commit: no working Python found; PHI check skipped." >&2
+exit 0

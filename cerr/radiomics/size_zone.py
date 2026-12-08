@@ -17,6 +17,7 @@ def calcSZM(quantized3M, nL, szmType):
         szmType: flag, 1 or 2.
                    1: 3D zones
                    2: 2D zones
+
     Returns:
         np.ndarray: size-zone matrix of size (nL x L)
 

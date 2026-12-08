@@ -53,6 +53,12 @@ Highlights:
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: cerr.viewer.pycerr_gui.common
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :ignore-module-all:
+
 .. automodule:: cerr.viewer.pycerr_gui.main_window
    :members:
    :undoc-members:

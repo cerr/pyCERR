@@ -39,6 +39,36 @@ def get_empty_np_array():
 
 @dataclass
 class Deform:
+    """A registration between two scans: one element of ``planC.deform``.
+
+    Created by :func:`cerr.registration.register.registerScans` and used to warp scans,
+    structures and dose from the moving scan to the base scan.
+
+    Attributes:
+        baseScanUID (str): ``scanUID`` of the base (fixed) scan.
+        movScanUID (str): ``scanUID`` of the moving scan.
+        algorithm (str): Registration algorithm, e.g. ``'bsplines'``.
+        algorithmParams (dict): Settings the registration was run with.
+        deformParams (dict): Transform parameters, e.g. ``'rigidMatrix'`` for a rigid
+            registration.
+        deformUID (str): Unique identifier of this registration.
+        registrationTool (str): ``'ants'`` (``'plastimatch'`` is deprecated).
+        deformOutFileType (str): Form of the stored transform, e.g. ``'vf'`` (vector
+            field), ``'rigid'`` or ``'ants'``.
+        deformOutFilePath (str): File holding the transform, when stored as a file.
+        dvfMatrix (np.ndarray): Deformation vector field on the DVF grid, when imported.
+        xOffset (float): x offset of the DVF grid (cm).
+        yOffset (float): y offset of the DVF grid (cm).
+        dx (float): DVF voxel size along x (cm).
+        dy (float): DVF voxel size along y (cm).
+        imageOrientationPatient (np.ndarray): DICOM orientation of the DVF grid.
+        imagePositionPatientV (np.ndarray): DICOM position of each DVF slice.
+        zValuesV (np.ndarray): z coordinates of the DVF slices (cm).
+        Image2PhysicalTransM (np.ndarray): DVF voxel indices -> DICOM physical coordinates.
+        Image2VirtualPhysicalTransM (np.ndarray): DVF voxel indices -> pyCERR virtual
+            coordinates.
+        cerrToDcmTransM (np.ndarray): pyCERR virtual -> DICOM physical coordinates.
+    """
     baseScanUID: str = ""
     movScanUID: str = ""
     algorithm: str = ""

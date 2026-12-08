@@ -39,13 +39,16 @@ Features
 
 * Dose–volume histograms and metrics — Dx, Vx, MOHx, MOCx, mean dose (``cerr.dvh``)
 * Radiotherapy outcome models — NTCP/TCP: LKB, logistic, Cox, Appelt (``cerr.roe``)
-* IMRT planning / beamlet dose calculation (``cerr.imrtp``)
+* IMRT beamlet dose calculation (QIB pencil beam) and lattice radiotherapy
+  planning (``cerr.imrtp``)
 
 **Image processing**
 
 * Rigid and deformable image registration with ANTs (``cerr.registration``)
 * Resampling, intensity preprocessing and masking (``cerr.utils``)
-* Semi-quantitative DCE-MRI features (``cerr.mri_metrics``)
+* Semi-quantitative DCE-MRI uptake features and maps (``cerr.mri_metrics``)
+* Tracer flow and source maps from longitudinal DCE-MRI by unbalanced regularized
+  optimal mass transport, urOMT (``cerr.uromt``)
 * Helpers for AI model training / inference (``cerr.utils.ai_pipeline``)
 
 **Visualization** — three interchangeable viewers driven by the same ``planC``
@@ -60,6 +63,7 @@ Features
 Where to start
 --------------
 
+* :doc:`installation` covers the optional extras, Qt versions and development installs.
 * :doc:`quickstart` loads a scan, views it and computes features in ten minutes.
 * :doc:`tutorials/end_to_end` runs one patient from import to outcome model.
 * :doc:`user_guide/planc` explains the ``planC`` data model and coordinates.
@@ -68,6 +72,7 @@ Where to start
    :maxdepth: 1
    :caption: Getting started
 
+   installation
    quickstart
    tutorials/end_to_end
 
@@ -76,6 +81,7 @@ Where to start
    :caption: User guide
 
    user_guide/planc
+   user_guide/viewers
    user_guide/segmentation
    user_guide/smoothing
    user_guide/body_outline
@@ -89,6 +95,10 @@ Where to start
    user_guide/tumor_heterogeneity
    user_guide/dvh
    user_guide/roe
+   user_guide/imrtp
+   user_guide/mri_metrics
+   user_guide/uromt
+   user_guide/dcm_export
 
 .. toctree::
    :maxdepth: 2
@@ -107,6 +117,7 @@ Where to start
    cerr.segmentation
    cerr.ai_models
    cerr.mri_metrics
+   cerr.uromt
    cerr.datasets
    tests
 

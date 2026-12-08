@@ -68,6 +68,14 @@ cerr.dataclasses.structure module
    :undoc-members:
    :show-inheritance:
 
+cerr.dataclasses.uromt module
+-----------------------------
+
+.. automodule:: cerr.dataclasses.uromt
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 Module contents
 ---------------
 

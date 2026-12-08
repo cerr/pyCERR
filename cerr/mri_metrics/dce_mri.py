@@ -1,3 +1,10 @@
+"""Semi-quantitative features of DCE-MRI uptake curves.
+
+Orders the DCE volumes in ``planC.scan`` by acquisition time, converts signal intensity to
+contrast-agent concentration, finds the start of uptake (interactively or automatically),
+and computes non-parametric uptake features per voxel or for the ROI mean, optionally as
+feature maps.
+"""
 import os, random
 import numpy as np
 import pandas as pd
@@ -101,10 +108,9 @@ def getAcqTime(planC, timeKey, scanIdxV=None, returnBasis=False):
                     print(f"WARNING: Acquisition time ordering does not agree with temporalPositionIdentifier."
                           f"Set timeKey=""temporalPositionIdentifier"" to use this tag for ordering instead.")
         if timeKey == 'acquisitionTime':
-                skipAcq = False
-        else:
-            if not skipAcq:
-                print('Skipping...')
+            skipAcq = False
+        elif skipAcq:
+            print("Skipping acquisitionTime (0008,0032); trying triggerTime (0018,1060).")
 
         # Extract triggerTime unless acquisitionTime is specified
         if skipAcq:
@@ -134,7 +140,7 @@ def getAcqTime(planC, timeKey, scanIdxV=None, returnBasis=False):
                 timeV = trigTimesV / 1000.0 / 60.0  # ms to min
                 return (timeV, "triggerTime") if returnBasis else timeV
         else:
-            print("Timing extracted from acquisitionTime (0020,010).")
+            print("Timing extracted from acquisitionTime (0008,0032).")
             timeV = acqTimesV / 60.0  # min
             basis = "acquisitionTime"
 
@@ -150,6 +156,7 @@ def getAcqTime(planC, timeKey, scanIdxV=None, returnBasis=False):
 def getScanOrder(planC, scanNumV=None, returnBasis=False):
     """Return the given scan indices (or all scans) ordered by acquisition
     time. The basis for both the urOMT timepoint sequence and the GUI timepoint->scan-index mapping.
+
     Args:
         planC (plan_container.planC): pyCERR's plan container object.
         scanNumV (list): [optional, default:None] Indices into ``planC.scan``
@@ -206,8 +213,7 @@ def getScanOrder(planC, scanNumV=None, returnBasis=False):
 
 
 def loadTimeSeq(planC, structNum, userInputTime=None, scanNumV=None):
-    """loadTimeSeq
-    Function to extract 4D DCE scan array associated with input structure from planC
+    """Function to extract 4D DCE scan array associated with input structure from planC
 
     Args:
         planC (plan_container.planC): pyCERR's plan container object
@@ -411,8 +417,7 @@ def plotUptake(timePtsV, sigV, blockFlag, savePath=None):
 
 
 def getStartofUptakeFromMeanSignal(meanSigV, plotDict=None):
-    """getStartofUptakeFromMeanSignal
-    Function for interactive selection of baseline points from a 1D mean signal curve.
+    """Function for interactive selection of baseline points from a 1D mean signal curve.
 
     Args:
         meanSigV (np.ndarray, 1D) : 1D array containing the time sequence of the 3D ROI average signal.
@@ -420,6 +425,7 @@ def getStartofUptakeFromMeanSignal(meanSigV, plotDict=None):
                          with the selected start point highlighted.
                          'uptake_savepath': Path to output directory.
                          'prefix': Append to file name.
+
     Returns:
         basePts (int) : Time point representing start of uptake
     """
@@ -479,8 +485,7 @@ def getStartofUptakeFromMeanSignal(meanSigV, plotDict=None):
 
 
 def getStartofUptake(slice3M, maskM, plotDict=None):
-    """getStartofUptake
-    Function for interactive selection of baseline points
+    """Function for interactive selection of baseline points
 
     Args:
         slice3M (np.ndarray, 3D)  : 3D array containing time sequence of scan slice (nRows x nCols x nTime)
@@ -489,6 +494,7 @@ def getStartofUptake(slice3M, maskM, plotDict=None):
                          with the selected start point highlighted.
                          'uptake_savepath': Path to output directory.
                          'prefix': Append to file name.
+
     Returns:
         basePts (int) : Time point representing start of uptake
     """
@@ -501,8 +507,7 @@ def getStartofUptake(slice3M, maskM, plotDict=None):
 
 def normalizeToBaseline(scanArr4M, mask3M, timePtsV, basePts=None, imgSmoothDict=None, enhThresh=None,
                         method='RSE', concDict=None, plotDict=None):
-    """normalizeToBaseline
-    Function to normalize DCE signal to avg. baseline value
+    """Function to normalize DCE signal to avg. baseline value
 
     Args:
         scanArr4M (np.ndarray, 4D) : DCE array (nRows x nCols x nROISlc x nTime)
@@ -525,6 +530,7 @@ def normalizeToBaseline(scanArr4M, mask3M, timePtsV, basePts=None, imgSmoothDict
                          with the selected start point highlighted.
                          'uptake_savepath': Path to output directory.
                          'prefix': Append to file name.
+
     Returns:
         normScan4M (np.ndarray)   : Normalized scan array (nRows x nCols x nROISlc x nUptakeTime)
         uptakeTimeV (np.array, 1D): Acquisition times for uptake (min) (1 x nUptakeTime)
@@ -610,8 +616,7 @@ def normalizeToBaseline(scanArr4M, mask3M, timePtsV, basePts=None, imgSmoothDict
 
 
 def locatePeak(sigM, smoothFlag=False):
-    """locatePeak
-    Function to locate peak of uptake curve
+    """Function to locate peak of uptake curve
 
     Args:
         sigM (np.ndarray, 2D) : Uptake curves (nVox x nUptakeTime)
@@ -675,8 +680,7 @@ def locatePeak(sigM, smoothFlag=False):
 
 
 def smoothResample(sigM, timeV, temporalSmoothFlag=False, resampFlag=False, minWin=None, maxWin=None):
-    """smoothResample
-    Function to process uptake curve prior to feature extraction
+    """Function to process uptake curve prior to feature extraction
 
     Args:
         sigM (np.ndarray, 2D)      : Uptake curves (nVox x nUptakeTime)
@@ -790,9 +794,11 @@ def semiQuantFeatures(procSlcSigM, procTimeV, baselineV, sigType='RSE'):
     Args:
         procSlcSigM (np.ndarray, 2D): Processed uptake curves (nVox x nResampleTime).
         procTimeV (np.array, 1D): Acquisition times (1 x nResampleTime) in min.
-        baselineV (np.array, 1D): Mean signal before BAT (nVox x 1).
-        sigType (str): [optional, default:'RSE'] Convert intensities to relative
-            signal enhancement ('RSE') or contrast concentration ('CC').
+        baselineV (np.array, 1D): Mean signal before BAT (nVox x 1). Not used:
+            the curves are already relative to baseline. Kept so existing
+            calls keep working.
+        sigType (str): [optional, default:'RSE'] Whether the curves are relative
+            signal enhancement, S/S0 - 1 ('RSE'), or contrast concentration ('CC').
 
     Returns:
         featureDict (dict): Dictionary of non-parametric features.
@@ -885,17 +891,13 @@ def semiQuantFeatures(procSlcSigM, procTimeV, baselineV, sigType='RSE'):
         b, *_ = np.linalg.lstsq(x, y, rcond=None)
         WOGv[i] = b[1]
 
-    # Signal enhancement ratio
-    # Defined as in https://doi.org/10.1117/1.JMI.5.1.011019 ; S2-S0/S1-S0
-    if sigType == 'RSE':
-        S2v = procSlcSigM[:, -1]  #S2/S0
-        SERv = (S2v - 1) / (PEv - 1 + EPS)  #PEv: S1/S0
-    elif sigType == 'CC':
-        C0v = baselineV
-        C2v = procSlcSigM[:, -1]
-        SERv = (C2v - C0v) / (PEv - C0v + EPS)     
-    else:
-        raise ValueError('Unknown signal type {sigType}.')
+    # Signal enhancement ratio, (S2 - S0) / (S1 - S0) with S1 the peak and S2 the
+    # last frame (https://doi.org/10.1117/1.JMI.5.1.011019). The curves are already
+    # relative to baseline - RSE is S/S0 - 1 and the concentration is 0 before
+    # contrast - so the ratio is the last-frame value over the peak.
+    if sigType not in ('RSE', 'CC'):
+        raise ValueError(f'Unknown signal type {sigType}.')
+    SERv = procSlcSigM[:, -1] / (PEv + EPS)
     SERv[nanIdxV] = np.nan
 
     # IAUC
@@ -933,8 +935,7 @@ def semiQuantFeatures(procSlcSigM, procTimeV, baselineV, sigType='RSE'):
 
 def calcROIuptakeFeatures(planC, structNum, timeV=None, basePts=None, imgSmoothDict=None, enhThresh=None,
                           sigType='RSE', concDict=None, temporalSmoothFlag=False, resampFlag=False, plotDict=None):
-    """calcROIuptakeFeatures
-        Wrapper to compute non-parametric uptake characteristics for each slice of input ROI.
+    """Wrapper to compute non-parametric uptake characteristics for each slice of input ROI.
 
         Args:
             planC (plan_container.planC): pyCERR's plan container object
@@ -960,7 +961,10 @@ def calcROIuptakeFeatures(planC, structNum, timeV=None, basePts=None, imgSmoothD
 
 
         Returns:
-            featureList: List of dictionaries (one per ROI slice) containing uptake features.
+            tuple:
+                - list[dict]: one feature dictionary per ROI slice that has enhancing voxels,
+                  each mapping a feature name to an array over that slice's ROI voxels.
+                - int: ``basePts``, the start-of-uptake index used.
 
     """
     userInputTime = None
@@ -1033,8 +1037,7 @@ def calcROIuptakeFeatures(planC, structNum, timeV=None, basePts=None, imgSmoothD
 def calcROImeanUptakeFeatures(planC, structNum, timeV=None, basePts=None, imgSmoothDict=None,
                               sigType='RSE', concDict=None, temporalSmoothFlag=False, resampFlag=False,
                               plotDict=None):
-    """calcROImeanUptakeFeatures
-        Compute non-parametric uptake features from the ROI-average signal (RSE or CC).
+    """Compute non-parametric uptake features from the ROI-average signal (RSE or CC).
 
         Args:
             planC (plan_container.planC): pyCERR's plan container object
@@ -1148,8 +1151,7 @@ def calcROImeanUptakeFeatures(planC, structNum, timeV=None, basePts=None, imgSmo
 
 def plotSampleFeatures(origSigM, procSlcSigM, origTimeV, procTimeV, featureDict, skipIdxV=None,
                        numPlots=1, savePath=None, prefix=''):
-    """plotSampleFeatures
-    Function to plot sample uptake curves and indicate extracted features.
+    """Function to plot sample uptake curves and indicate extracted features.
 
     Args:
         origSigM (np.ndarray, 2D)       : Normalized uptake signal (RSE or CC) (nVox x nUptakeTime)
@@ -1290,8 +1292,7 @@ def plotSampleFeatures(origSigM, procSlcSigM, origTimeV, procTimeV, featureDict,
 
 
 def createFeatureMaps(featureList, structNum, planC, importFlag=False, type='scan'):
-    """createFeatureMaps
-        Function to generate maps of non-parametric features.
+    """Function to generate maps of non-parametric features.
 
         Args:
             featureList: List of dictionaries (one per ROI slice) containing uptake features.

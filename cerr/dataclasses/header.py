@@ -13,6 +13,14 @@ from cerr._version import version as cerrVersion
 
 @dataclass
 class Header:
+    """Metadata of a ``planC``: ``planC.header``.
+
+    Attributes:
+        dateCreated (str): Creation date, ``YYYYMMDD``.
+        dateLastSaved (str): Date the planC was last saved.
+        writer (str): Who or what wrote the planC.
+        version (str): pyCERR version that created it.
+    """
     dt = datetime.now()
     dateCreated: str = dt.strftime("%Y%m%d")
     dateLastSaved: str = ""

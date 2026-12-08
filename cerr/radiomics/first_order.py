@@ -27,6 +27,7 @@ def stats(planC, structNum, offsetForEnergy=0, binWidth=None, binNum=None):
                                 The default value is None.
         binNum(int): optional, number of bins to discretize the input scan. Required when binWidth is None.
                                 The default value is None.
+
     Returns:
         dict: dictionary of features
 

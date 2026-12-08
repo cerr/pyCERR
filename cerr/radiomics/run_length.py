@@ -19,6 +19,7 @@ def calcRLM(quantizedM, offsetsM, nL, rlmType=1):
                           contributions from all offsets into one cooccurrence
                           matrix.
                           2: returns a list of run length matrices, per row row of offsetsM.
+
     Returns:
         np.ndarray: run-length matrix of size (nL x L) for rlmType = 1,
                     list of size equal to the number of directions for rlmType = 2.

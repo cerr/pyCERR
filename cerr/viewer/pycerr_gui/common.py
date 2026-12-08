@@ -36,7 +36,14 @@ import logging
 
 import matplotlib
 
-matplotlib.use("QtAgg")
+try:
+    # Put pyplot on Qt too when that is possible. The windows build their Qt
+    # canvases directly, so they work either way; the switch is refused when
+    # pyplot is already running headless (e.g. imported on a server without a
+    # display before this module), and failing the import there would be wrong.
+    matplotlib.use("QtAgg")
+except ImportError:
+    pass
 
 
 # The slice views are deliberately aspect='equal'/adjustable='datalim' (square

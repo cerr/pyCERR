@@ -250,8 +250,7 @@ def _rayBoxT(src, dirV, boxMin, boxMax):
 def getPBRayData(xS, yS, zS, beam, numSamplePts: int, grid: ScanGrid):
     """Pencil-beam geometry plus cumulative-density CT traces for one beam.
 
-    Port of ``getPBRayData.m``.  Returns ``(ctTraceList, RTOGPBVectorsM,
-    RTOGPBVectorsM_MC, pbMask, rowPBV, colPBV, xPBPosV, yPBPosV)``.
+    Port of ``getPBRayData.m``.
 
     Args:
         xS (np.ndarray): Target surface x coordinates (cm).
@@ -262,8 +261,8 @@ def getPBRayData(xS, yS, zS, beam, numSamplePts: int, grid: ScanGrid):
         grid (ScanGrid): The scan grid to trace through.
 
     Returns:
-        tuple: ``(ctTraceList, RTOGPBVectorsM, RTOGPBVectorsM_MC, pbMask, rowPBV, colPBV,
-            xPBPosV, yPBPosV)``.
+        tuple: ``ctTraceList``, ``RTOGPBVectorsM``, ``RTOGPBVectorsM_MC``, ``pbMask``,
+        ``rowPBV``, ``colPBV``, ``xPBPosV`` and ``yPBPosV``.
     """
     (rtog, rtogMC, pbMask, rowPBV, colPBV,
      xPBPosV, yPBPosV) = getPBRays(xS, yS, zS, beam)

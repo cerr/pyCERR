@@ -4,14 +4,19 @@
 Dose-calculation engines for pyCERR's IMRTP module.
 
 Implemented:
-    QIB     Quadrant Infinite Beam photon pencil-beam algorithm (Ahnesjo
-            analytical kernel with quadrant-integral lookup tables),
-            ported from Matlab CERR ``IMRTP/getQIBDose.m`` and friends.
+
+QIB
+    Quadrant Infinite Beam photon pencil-beam algorithm (Ahnesjo analytical kernel with
+    quadrant-integral lookup tables), ported from Matlab CERR ``IMRTP/getQIBDose.m`` and
+    friends.
 
 Placeholders (interfaces defined, ports pending -- see
 https://github.com/cerr/CERR/tree/master/IMRTP/recompDose):
-    DPM     Dose Planning Method Monte Carlo
-    VMC++   Voxel Monte Carlo
+
+DPM
+    Dose Planning Method Monte Carlo
+VMC++
+    Voxel Monte Carlo
 
 Importing this package registers 'QIB' (and the 'DPM' / 'VMC++'
 placeholders) with the :mod:`cerr.imrtp` engine registry, so they appear

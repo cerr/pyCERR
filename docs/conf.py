@@ -44,7 +44,8 @@ extensions = [
 ]
 
 templates_path = ['_templates']
-exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store', '_figure_scripts']
+exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store', '_figure_scripts',
+                    'setup.rst', 'modules.rst']   # sphinx-apidoc leftovers, not in any toctree
 
 # Mock heavy / display-dependent dependencies so the docs build on a headless
 # CI runner that has no GPU, Qt display, napari or VTK installed.
@@ -67,7 +68,24 @@ html_static_path = ['_static']
 
 #source_suffix = ['.rst']
 
+# Render "Attributes:" sections as fields of the class description, so dataclass
+# fields are not documented twice (once from the docstring, once as members).
+napoleon_use_ivar = True
+
 autodoc_default_options = {
     'members':         True,
     'member-order':    'bysource'
 }
+
+# Qt signals (class attributes such as ``sliceChanged = Signal(str, int)``) carry
+# only the Qt binding's generic docstring, which is not valid reStructuredText.
+# They are skipped; this matters only when a real Qt binding is installed, since
+# otherwise Qt is mocked above.
+def _skipQtSignals(app, what, name, obj, skip, options):
+    if type(obj).__name__ in ('pyqtSignal', 'pyqtBoundSignal', 'Signal', 'SignalInstance'):
+        return True
+    return None
+
+
+def setup(app):
+    app.connect('autodoc-skip-member', _skipQtSignals)

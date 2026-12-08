@@ -385,6 +385,7 @@ class Structure:
 
     def saveContoursToJson(self, planC, physicalUnitsFlag=True, jsonFileName=''):
         """ Save contour polygons in DICOM coordinate system to a json file.
+
         Args:
             planC (cerr.plan_container.PlanC): pyCERR's plan container object
             physicalUnitsFlag (bool): Flag to save coordinates in Physical units.
@@ -1354,6 +1355,7 @@ def getClosedMask(structNum, structuringElementSizeCm, planC, saveFlag=False,\
                     processed mask in planC.
         procSructName: [optional, default=None] string for output structure name.
                       Original structure name is used if None.
+
     Returns:
         filledMask3M: np.ndarray(dtype=bool) for filled mask.
         planC: pyCERR plan container object.
@@ -1542,6 +1544,7 @@ def getMasksOnScan(structNumV, planC):
 
 def structUnion(structNumV, planC, unionStructName=None):
     """Compute the union of two or more structures and add it to planC.
+
     Args:
         structNumV (list[int or str]): Indices of the structures or structure names (>= 2) to combine,
             in ``planC.structure``. All structures must share the same
@@ -1575,6 +1578,7 @@ def structUnion(structNumV, planC, unionStructName=None):
 
 def structIntersect(structNumV, planC, intrStructName=None):
     """Compute the intersection of two or more structures and add it to planC.
+
     Args:
         structNumV (list[int or str]): Indices of the structures or structure names (>= 2) to combine,
             in ``planC.structure``. All structures must share the same
@@ -1609,6 +1613,7 @@ def structIntersect(structNumV, planC, intrStructName=None):
 
 def structDiff(structNum1, structNum2, planC, diffStructName=None):
     """Compute the set difference (structNum1 - structNum2) and add it to planC.
+
     Args:
         structNum1 (int or str): Structure index or name in ``planC.structure``.
         structNum2 (int): Structure index or name in ``planC.structure``. Must share the same associated scan as
@@ -1656,6 +1661,7 @@ def getGaussianBlurredMask(structNum, sigmaVoxel, planC, saveFlag=False,\
                     processed mask in planC.
         procSructName: [optional, default=None] string for output structure name.
                       Original structure name is used if None.
+
     Returns:
         filledMask3M: np.ndarray(dtype=bool) for filled mask.
         planC: pyCERR plan container object.
@@ -1847,6 +1853,7 @@ def getMaskList(strNumV, planC, labelDict=None, binFlag=False):
             planC: pyCERR plan_container object.
             labelDict: [optional, default={}] dictionary mapping indices with structure names.
             binFlag: Set to true to return binary masks rather than label maps (default)
+
         Returns:
            maskList: list(dtype=bool) of binary masks.
     """

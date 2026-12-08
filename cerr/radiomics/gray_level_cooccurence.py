@@ -14,16 +14,13 @@ def calcCooccur(quantizedM, offsetsM, nL, cooccurType=1):
         quantizedM (np.ndarray(dtype=int)): quantized 3d matrix obtained, for example, from radiomics.preprocess.imquantize_cerr
         offsetsM (np.ndarray(dtype=int)): Offsets for directionality/neighbors, obtained from radiomics.ibsi1.getDirectionOffsets
         nL (int): Number of gray levels. nL must be less than 65535.
-        cooccurType (int): flag, 1 or 2.
-                          1: returns a single cooccurrence matrix by combining
-                          contributions from all offsets into one cooccurrence
-                          matrix.
-                          2: returns cooccurM with each column containing
-                          cooccurrence matrix for the row of offsetsM.
+        cooccurType (int): 1 returns a single cooccurrence matrix combining the
+            contributions of all offsets; 2 returns one column per row of ``offsetsM``.
+
     Returns:
-        np.ndarray: cooccurrence matrix of size (nL*nL) x 1 for cooccurType = 1,
-                                             or (nL*nL) x offsetsM.shape[0] for cooccurType = 2.
-                    The output can be passed to cooccurToScalarFeatures to get GLCM texture features.
+        np.ndarray: Cooccurrence matrix of size (nL*nL) x 1 for ``cooccurType`` 1, or
+        (nL*nL) x ``offsetsM.shape[0]`` for ``cooccurType`` 2. The output can be passed to
+        ``cooccurToScalarFeatures`` to get GLCM texture features.
     """
 
     # Default to building cooccurrence by combining all offsets

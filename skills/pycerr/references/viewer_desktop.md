@@ -13,7 +13,8 @@ planC = launch(planC)            # blocking; returns planC with anything edited 
 v = show(planC)                  # non-blocking; IPython/Jupyter: run `%gui qt` first
 planC = v.getPlanC()             # current state at any time
 v.setPlanC(otherPlanC)           # swap the plan shown
-v.refresh_views()                # redraw after changing planC from the script
+v.after_load(keep_view=True)     # after adding/removing scans, structures or doses from the script
+v.refresh_views()                # redraw after changing values only (e.g. a dose array)
 capture(planC, 'view.png', target='window', setup=lambda v: v.set_window_preset('Lung'))
                                  # render off-screen and save a screenshot, no interaction
 ```
@@ -38,6 +39,7 @@ app = QApplication.instance()
 | Layout | `set_layout('single' / 'two' / 'default' / 'columns' / 'grid')`, `set_orientation(winId, 'Axial' / 'Sagittal' / 'Coronal' / '3D')`, `set_lock_views(on)` |
 | Registration QA | `start_reg_qa(base, moving, mode, size, base_frac)`, `stop_reg_qa()` |
 | Deformation field | `set_dvf_overlay(deformNum, scanNum=None, resolution=None, structNum=None, surfFlag=False, subtractMedian=False, colorBy='length', ...)`, `clear_dvf_overlay()` |
+| urOMT | `set_uromt_overlay(index, view='speed' / 'rate' / 'peclet' / 'velocity' / 'flux' / 'pathlines', alpha=0.6, interval=0, subsample=1, lengthScale=1.0, colorBy='speed', pathColorBy='median', ...)` for `planC.urOMT[index]`, `clear_uromt_overlay()` |
 | Tools | `show_contour_dialog()`, `show_3d_volume()`, `show_dvh_dialog()`, `show_gamma_dialog()`, `show_consensus_dialog()`, `show_reg_dialog()`, `show_roe_gui()` |
 | DVH | `compute_dvh(doseNum, structNums, num_bins)`, `export_dvh(path, doseNum, structNums, num_bins)` |
 | Data | `import_dicom(path)`, `import_dicom_files(files)`, `load_path(path)` |

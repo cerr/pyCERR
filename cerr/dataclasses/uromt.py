@@ -34,6 +34,19 @@ def get_empty_dict():
 
 @dataclass
 class UROMT:
+    """One urOMT run: an element of ``planC.urOMT`` (see :func:`getUROMTList`).
+
+    Built by :func:`buildFromConfig` from the solver's settings and results.
+
+    Attributes:
+        UROMTSetup (dict): Inputs: model settings and the preprocessed data the solver used.
+        UROMTResult (dict): Output of :func:`cerr.uromt.solver.solveUROMT`.
+        UROMTEulerian (dict): Output of :func:`cerr.uromt.analyze.runEULA`: speed, rate,
+            Peclet and flux maps.
+        UROMTLagrangian (dict): Output of :func:`cerr.uromt.analyze.runGLAD`: pathlines and
+            speed / Peclet along them.
+        UROMTUID (str): Unique identifier of the run.
+    """
     UROMTSetup: dict = field(default_factory=get_empty_dict)
     UROMTResult: dict = field(default_factory=get_empty_dict)
     UROMTEulerian: dict = field(default_factory=get_empty_dict)

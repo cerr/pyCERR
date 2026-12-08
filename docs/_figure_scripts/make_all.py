@@ -1,7 +1,7 @@
 """Regenerate every documentation figure.
 
 registration.py and registration_qa.py need the ``ants`` extra, and
-registration_qa.py also the ``viewer`` extra.
+registration_qa.py and viewers.py also the ``viewer`` extra.
 
 Usage::
 
@@ -15,7 +15,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGES = ["quickstart", "tutorial_end_to_end", "planc", "dvh", "roe", "radiomics",
          "texture", "segmentation", "smoothing", "body_outline", "structure_consensus", "seg_metrics",
-         "ai_pipeline", "registration", "registration_qa"]
+         "ai_pipeline", "registration", "registration_qa", "viewers"]
 
 if __name__ == "__main__":
     sys.path.insert(0, HERE)

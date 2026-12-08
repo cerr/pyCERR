@@ -1,6 +1,8 @@
 # Module to export dose distribution to RTDOSE DICOM
 #
 # APA, 7/3/2026
+"""Export a ``planC.dose`` object to a multi-frame RTDOSE DICOM file.
+"""
 
 from datetime import datetime
 import numpy as np
@@ -98,7 +100,14 @@ def create(doseNum, filePath, planC, seriesOpts={}):
     framePosM = np.matmul(transM, frameIdxM)[:3, :] * 10
     gridFrameOffsets = np.matmul(normal, framePosM - framePosM[:, [0]])  # signed, mm
 
-    ds.FrameOfReferenceUID = doseObj.frameOfReferenceUID
+    forUID = doseObj.frameOfReferenceUID
+    if not forUID:
+        # Doses created in pyCERR (importDoseArray) before it recorded the frame of
+        # reference share their associated scan's.
+        assocScanNum = scn.getScanNumFromUID(doseObj.assocScanUID, planC)
+        if assocScanNum is not None:
+            forUID = planC.scan[assocScanNum].scanInfo[0].frameOfReferenceUID
+    ds.FrameOfReferenceUID = forUID
     ds.ImagePositionPatient = [float(v) for v in ipp]
     ds.ImageOrientationPatient = [float(v) for v in imgOri]
     colSpacing = float(np.linalg.norm(transM[:3, 0])) * 10

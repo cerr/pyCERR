@@ -1,3 +1,6 @@
+"""Strain analysis of deformation vector fields: strain tensors and scalar maps (maximum
+eigenvalue, DI and ADI) computed from a DVF.
+"""
 import sys
 import os
 import numpy as np
@@ -12,6 +15,7 @@ def readVfToItk(vectorFieldPath, dims=3):
     Args:
         vectorFieldPath (str): Path to vector field file.
         dims (int): number of dimensions for the inout vector field. Default is 3 for 3 dimensional deformation vector field.
+
     Returns:
         itkImg (itk.Image): ITK Image object
     """
@@ -38,6 +42,7 @@ def computeStrainTensor(vectorField, strain_form='linear', dims=3):
         vectorField (str or np.array): Path to vector field file or mxnxlxk size array where the last dimension stores x,y,z deformations.
         strain_form (str): string specifying the type of strain. Valid options are "linear", "Lagrangian" and "eulerian".
         dims (int): number of dimensions for the inout vector field. Default is 3 for 3 dimensional deformation vector field.
+
     Returns:
         tensorArray (np.array): mxnxlx6 tensor where the last dimension stores 6 elements of the
         symmetric strain matrix. [0]=Txx, [1]=Txy, [2]=Txz, [3]=Tyy, [4]=Tyz, [5]=Tzz

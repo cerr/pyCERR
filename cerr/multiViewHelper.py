@@ -6,10 +6,8 @@ This is an example on how to have more than one viewer in the same napari window
 Additional viewers state will be synchronized with the main viewer.
 Switching to 3D display will only impact the main viewer.
 
-This example also contain option to enable cross that will be moved to the
-current dims point (`viewer.dims.point`).
-
-.. tags:: gui
+This example also contains an option to enable a cross that moves to the
+current dims point (``viewer.dims.point``).
 """
 
 from copy import deepcopy

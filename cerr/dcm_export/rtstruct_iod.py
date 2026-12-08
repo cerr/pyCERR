@@ -1,6 +1,9 @@
 # Module to export structures to RTSTRUCT DICOM
 #
 # APA, 11/13/2023
+"""Export ``planC.structure`` contours to a DICOM RTSTRUCT file, in the frame of reference of
+the structures' associated scan.
+"""
 
 from datetime import datetime
 import numpy as np
@@ -24,8 +27,8 @@ def getDcmTagVals(structNumV, planC, seriesOpts = {}):
             'StructureSetLabel'.
 
     Returns:
-        tuple: ``(pat_tags, study_tags, series_tags, equipment_tags, content_tags,
-            struct_set_tags)`` dicts.
+        tuple: Six dicts, ``pat_tags``, ``study_tags``, ``series_tags``, ``equipment_tags``,
+        ``content_tags`` and ``struct_set_tags``.
     """
     assocScanNum = scn.getScanNumFromUID(planC.structure[structNumV[0]].assocScanUID,planC)
     pat_tags = {"PatientName": planC.scan[assocScanNum].scanInfo[0].patientName,

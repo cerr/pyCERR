@@ -29,11 +29,10 @@ not included here; use the Qt viewer (pycerr_gui.py) for those.
 
 Usage in a notebook (e.g. Google Colab):
 
-    !pip install pyCERR ipywidgets
-    # upload pycerr_nbviewer.py and cerr_colormaps.py next to your notebook
+    !pip install pyCERR
 
     import cerr.plan_container as pc
-    from pycerr_nbviewer import showNB
+    from cerr.viewer.pycerr_nbviewer import showNB
 
     planC = pc.loadDcmDir("/content/dicom_dir")
     viewer = showNB(planC)        # interactive viewer appears in the cell
@@ -496,7 +495,8 @@ class NbViewer:
         with self.dvhOut:
             self.dvhOut.clear_output(wait=True)
             try:
-                path = self.export_dvh(self.wDvhPath.value)
+                path = self.wDvhPath.value
+                self.export_dvh(path)
                 print(f"DVH written to {path}")
             except Exception as e:  # noqa: BLE001
                 print(f"DVH export failed: {e}")
@@ -715,7 +715,7 @@ class NbViewer:
             for i in range(len(axis)):
                 w.writerow([f"{axis[i]:.5g}"]
                            + [f"{table[n][i]:.4f}" for n in names])
-        return path
+        return axis, table
 
     def save_screenshot(self, path, dpi=150):
         """Render the current three-view figure and save it to file.
@@ -754,7 +754,12 @@ class NbViewer:
         return self.planC
 
     def refresh(self):
-        """Redraw after external edits to planC (e.g. importStructureMask)."""
+        """Redraw after editing the scans, structures or doses already in planC.
+
+        Cached masks and the dose interpolant are rebuilt and the slices return
+        to the middle of the scan. Objects added to planC after the viewer was
+        created are not added to its lists; call :func:`showNB` again for those.
+        """
         self.maskCache.clear()
         self._on_scan_change()
 

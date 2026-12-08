@@ -191,12 +191,29 @@ class IMGoal:
 
 @dataclass
 class ScatterParams:
+    """Thinning of low-dose scatter in beamlet doses; port of CERR's ``IM.params.Scatter``.
+
+    Used by :func:`cerr.imrtp.dosecalc.qib.applyIMRTCompression` with
+    ``IMParams.ScatterMethod``.
+
+    Attributes:
+        Threshold (float): Fraction of the beamlet's maximum dose below which scatter values
+            are thinned.
+        RandomStep (float): With the ``'random'`` method, about one low-dose value in every
+            ``RandomStep`` is kept.
+    """
     Threshold: float = 0.01
     RandomStep: float = 30
 
 
 @dataclass
 class VMCParams:
+    """Settings for the VMC++ Monte Carlo engine; port of CERR's ``IM.params.VMC``.
+
+    VMC++ is registered as a placeholder engine in :mod:`cerr.imrtp.dosecalc`, so these
+    settings are kept with the plan and shown in the IMRTP GUI but not yet used for dose
+    calculation.
+    """
     NumParticles: int = 50000
     NumBatches: int = 10
     scoreDoseToWater: str = 'Yes'

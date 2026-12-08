@@ -53,7 +53,7 @@ def getPBConsts(depthsV: np.ndarray, energy: float, qib: QIBDataS):
     Args:
         depthsV (np.ndarray): Radiological depths in g/cm^2.
         energy (float): Nominal energy in MV (6 or 18).
-        qib (QIBDataS): Kernel data from loadPBData.
+        qib (cerr.imrtp.dosecalc.qib_data.QIBDataS): Kernel data from ``loadPBData``.
 
     Returns:
         tuple: ``(A_zV, a_zV, B_zV, b_zV)``, one value per depth.

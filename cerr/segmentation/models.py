@@ -18,43 +18,47 @@ def parotidSCRRFn(planC, scanNum, paramDict):
     Uses anatomical landmarks (parotid, masseter, mandible) to identify
     and extract regions of interest containing stem cell populations
     (Steenbakkers et al. 2021). For each side:
-        - level: the slice of that parotid's center of gravity;
-        - junction of that parotid, masseter and the mandible on that slice: the parotid
-          voxels closest to touching both the masseter and the mandible (smallest larger
-          distance, in mm, to the two), and their center if several are equally close;
-        - SCRR center: the junction shifted 0.5 cm lateral and 0.5 cm posterior;
-        - SCRR: the ellipsoid of semi-axes 1 cm (anterior-posterior, left-right) and 2 cm
-          (cranial-caudal) around the center, within the parotid.
-    
+
+    * level: the slice of that parotid's center of gravity;
+    * junction of that parotid, masseter and the mandible on that slice: the parotid
+      voxels closest to touching both the masseter and the mandible (smallest larger
+      distance, in mm, to the two), and their center if several are equally close;
+    * SCRR center: the junction shifted 0.5 cm lateral and 0.5 cm posterior;
+    * SCRR: the ellipsoid of semi-axes 1 cm (anterior-posterior, left-right) and 2 cm
+      (cranial-caudal) around the center, within the parotid.
+
     Args:
         planC (cerr.plan_container.PlanC): pyCERR's plan container object
         scanNum (int): index of scan from planC.scan
-        paramDict (dict, optional): dictionary specifying model parameters.
-                Valid keys:
-                structNameDict (dict): (Required) Mapping of expected structures to their names in planC.structure.
-                                    Required keys: "left_parotid", "right_parotid", "left_masseter",
-                                    "right_masseter", "mandible"
-                                    structNameDict = {'left_parotid': 'Left Parotid', 'right_parotid': 'Right Parotid',
-                                         'left_masseter': 'Left masseter', 'right_masseter': 'Right masseter',
-                                         'mandible': 'Mandible'}
-                marginsMm (dict, optional): semi-axes of the ellipsoid in mm, with keys "x" (left-right),
-                                    "y" (anterior-posterior) and "z" (cranial-caudal).
-                shiftMm (dict, optional): shift of the center from the junction in mm, per side ("L", "R"),
-                                    with keys "x" (+ toward the patient's left), "y" (+ posterior) and "z"
-                                    (not applied), i.e. LPS directions.
-                ellipsoids (bool, optional): also add the ellipsoids the SCRRs were cut from to
-                                    planC, as "leftSCRR_ellipsoid" and "rightSCRR_ellipsoid"
-                                    (e.g. to review the placement of a clipped SCRR). They are
-                                    not included in mask4M or labelDict. Defaults to False.
+        paramDict (dict, optional): model parameters. Valid keys:
+
+            * ``structNameDict`` (dict, required): names in ``planC.structure`` of the
+              structures the model uses, under the keys ``"left_parotid"``,
+              ``"right_parotid"``, ``"left_masseter"``, ``"right_masseter"`` and
+              ``"mandible"``, e.g. ``{'left_parotid': 'Left Parotid', 'right_parotid':
+              'Right Parotid', 'left_masseter': 'Left masseter', 'right_masseter':
+              'Right masseter', 'mandible': 'Mandible'}``.
+            * ``marginsMm`` (dict, optional): semi-axes of the ellipsoid in mm, with keys
+              ``"x"`` (left-right), ``"y"`` (anterior-posterior) and ``"z"``
+              (cranial-caudal).
+            * ``shiftMm`` (dict, optional): shift of the center from the junction in mm, per
+              side (``"L"``, ``"R"``), with keys ``"x"`` (+ toward the patient's left),
+              ``"y"`` (+ posterior) and ``"z"`` (not applied), i.e. LPS directions.
+            * ``ellipsoids`` (bool, optional): also add the ellipsoids the SCRRs were cut
+              from to planC, as ``"leftSCRR_ellipsoid"`` and ``"rightSCRR_ellipsoid"``
+              (e.g. to review the placement of a clipped SCRR). They are not included in
+              ``mask4M`` or ``labelDict``. Defaults to False.
 
     Returns:
-        mask4M (np.ndarray, 4D)          : Stack of output 3D binary masks.
-        labelDict (dict)                 : Dictionary mapping output structure labels with indices in map4M.
-                                           {"outStructure":label}
-                                           outStructureMask3M = mask4M[:,:,:,label-1]
-        planC (cerr.plan_container.PlanC): pyCERR's plan container object with SCRR structures added
+        tuple: ``(mask4M, labelDict, planC)``:
 
-    Author: Viktor Rogowski, PhD student, Medical Physicist
+        * ``mask4M`` (np.ndarray, 4D): stack of output 3D binary masks.
+        * ``labelDict`` (dict): output structure name -> label, so that the structure's
+          mask is ``mask4M[:, :, :, label - 1]``.
+        * ``planC`` (cerr.plan_container.PlanC): pyCERR's plan container object with the
+          SCRR structures added.
+
+    Author: Viktor Rogowski, PhD student, Medical Physicist,
     Skåne University Hospital, Lund, Sweden and Lund University, Lund, Sweden
     """
     # Default parameters
@@ -406,11 +410,13 @@ def run(modelName, planC, scanNum, paramDict=None):
         paramDict (dict, optional): dictionary specifying model-specific parameters.
 
     Returns:
-        mask4M (np.ndarray, 4D)          : Stack of output 3D binary masks.
-        labelDict (dict)                 : Dictionary mapping output structure labels with indices in mask4M.
-                                           {"outStructure":label}
-                                           outStructureMask3M = mask4M[:,:,:,label-1]
-        planC (cerr.plan_container.PlanC): pyCERR's plan container object with SCRR structures added
+        tuple: ``(mask4M, labelDict, planC)``:
+
+        * ``mask4M`` (np.ndarray, 4D): stack of output 3D binary masks.
+        * ``labelDict`` (dict): output structure name -> label, so that the structure's
+          mask is ``mask4M[:, :, :, label - 1]``.
+        * ``planC`` (cerr.plan_container.PlanC): pyCERR's plan container object with the
+          model's structures added.
     """
     modelFn = MODELS[modelName]
     mask4M, labelDict, planC = eval(modelFn)(planC, scanNum, paramDict)

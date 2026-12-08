@@ -5,6 +5,10 @@
 # deformations in x, y and z directions in the DICOM LPS coordinate system.
 #
 # APA, 4/3/2023
+"""Export registrations to DICOM Spatial Registration (REG) files: deformable registrations
+(Deformable Spatial Registration IOD, SOP class 1.2.840.10008.5.1.4.1.1.66.3) from a
+``planC.deform`` object or a DVF file, with rigid matrices where present.
+"""
 
 import os
 from datetime import datetime

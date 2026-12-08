@@ -9,6 +9,7 @@ import os
 import glob
 import shutil
 import numpy as np
+from pydicom import dcmread
 
 from cerr import datasets
 from cerr import plan_container as pc
@@ -35,9 +36,10 @@ def test_rtstruct_export_import_roundtrip(tmp_path):
     rsFile = os.path.join(str(exportDir), 'RS_export.dcm')
 
     rtstruct_iod.create([0], rsFile, planC,
-                        {'SeriesDescription': 'pyCERR RTSTRUCT export test'})
+                        {'seriesDescription': 'pyCERR RTSTRUCT export test'})
     assert os.path.exists(rsFile)
     assert os.path.getsize(rsFile) > 0
+    assert dcmread(rsFile).SeriesDescription == 'pyCERR RTSTRUCT export test'
 
     # Reload the exported RTSTRUCT alongside the CT.
     planC2 = pc.loadDcmDir(str(exportDir))

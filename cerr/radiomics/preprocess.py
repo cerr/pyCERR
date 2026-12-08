@@ -31,6 +31,7 @@ def imquantize(x, num_level=None, xmin=None, xmax=None, binwidth=None):
         xmin (int): [optional, default: Use min intensity in x] Minimum value for quantization.
         xmax (int): [optional, default: Use max intensity in x] Maximum value for quantization.
         binwidth (float): [optional, default: Use fixed num_level] Bin width for quantization.
+
     Returns:
         np.ndarray(dtype=int): Quantized image.
     """
@@ -121,18 +122,20 @@ def extract_patches_3d_slice_wise(data_3d, patch_size):
 
 
 def getResampledGrid(resampResolutionV, xValsV, yValsV, zValsV, gridAlignMethod='center', *args):
-    """
-
-    Function to create x,y,z image grid by resampling the input x,y,z grid at the required resolution.
+    """Create an x, y, z grid by resampling the input grid at the required resolution.
 
     Args:
-        resampResolutionV (np.ndarray): Input image matrix.
+        resampResolutionV (np.ndarray): Voxel size of the new grid, ``[dx, dy, dz]`` in cm.
+            A ``dz`` of 0 or NaN keeps the original slices.
         xValsV (np.array): x-coordinates of the image grid.
-        yValsV (np.array): y-coordinates od the image grid.
-        zValsV (np.array): z-coordinates od the image grid.
-        gridAlignMethod: [optional, default='center'] Currently, the only method supported is "center".
+        yValsV (np.array): y-coordinates of the image grid.
+        zValsV (np.array): z-coordinates of the image grid.
+        gridAlignMethod (str): [optional, default='center'] Alignment of the new grid with
+            the input; currently only ``'center'`` is supported.
+        *args: Optional ``[dx, dy, dz]`` shift of the new grid (cm).
+
     Returns:
-        Tuple: (xResampleV, yResampleV, zResampleV) Resamples x,y,z grid coordinates.
+        tuple: ``(xResampleV, yResampleV, zResampleV)``, the resampled grid coordinates.
     """
 
     if not gridAlignMethod:
@@ -347,22 +350,25 @@ def padScan(scan3M, mask3M, method, marginV, cropFlag=True):
     Args:
         scan3M (np.ndarray) : 3D scan.
         mask3M (np.ndarray): 3D mask.
-        method (string): Padding method. The following methods are supported:
-                'expand' - Image is cropped around the mask and expanded using the specified margin.
-                'padzeros' - Image is padded by zeros.
-                'periodic' - Image is padded with periodic expansion.
-                'nearest' - Image is padded by using values from nearest neighbors.
-                'mirror' - Image is padded by mirrorig the boundary region as per the margin.
+        method (string): Padding method:
+
+            * ``'expand'``: the image is cropped around the mask and expanded by the margin.
+            * ``'padzeros'``: padded with zeros.
+            * ``'periodic'``: padded with periodic expansion.
+            * ``'nearest'``: padded with the values of the nearest neighbours.
+            * ``'mirror'``: padded by mirroring the boundary region.
+
         marginV (np.array, 1D): Amount of padding to be applied [nRows, nCols, nSlices] in voxels.
         cropFlag (bool): [optional, default:True] Crop around the mask bounding box when True.
 
     Returns:
         tuple: ``(outScan3M, outMask3M, outLimitsV)``:
-            outScan3M (np.ndarray): Padded (and, if cropFlag, cropped) scan.
-            outMask3M (np.ndarray(dtype=bool)): Mask on the same grid as outScan3M.
-            outLimitsV (list): [minRow, maxRow, minCol, maxCol, minSlc, maxSlc] in input-voxel indices of
-                the region outScan3M covers, including the margin (indices can fall outside the input
-                for the padding methods).
+
+        * ``outScan3M`` (np.ndarray): padded (and, if ``cropFlag``, cropped) scan.
+        * ``outMask3M`` (np.ndarray(dtype=bool)): mask on the same grid as ``outScan3M``.
+        * ``outLimitsV`` (list): ``[minRow, maxRow, minCol, maxCol, minSlc, maxSlc]`` in
+          input-voxel indices of the region ``outScan3M`` covers, including the margin (indices
+          can fall outside the input for the padding methods).
 
     """
 
@@ -443,6 +449,7 @@ def unpadScan(padScan3M, marginV):
     Args:
         padScan3M (np.ndarray): image to be unpadded
         marginV (list): padding margin for row, col, slc
+
     Returns:
         np.ndarray: unpadded image
 
@@ -573,6 +580,7 @@ def preProcessForRadiomics(scanNum, structNum, paramS, planC):
         structNum (int):
         paramS (dict):
         planC (plan_container.planC):
+
     Returns:
         np.ndarray(dtype=float): unpadded image
         np.ndarray(dtype=int): maskBoundingBox3M

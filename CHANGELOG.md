@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Safeguards against committing patient data.** `tools/check_phi.py` scans
+  files for patterns real patient data leaves in code (DICOM-style names,
+  record-number folders, dated study folders, institutional UIDs) and reports
+  them masked. A pre-commit hook (`tools/git-hooks/pre-commit`; enable with
+  `git config core.hooksPath tools/git-hooks`) runs it on staged files, and CI
+  runs it on every tracked file. `cerr/scripts/` is now git-ignored apart from
+  the tracked example scripts, as are `.claude/` local settings. `CLAUDE.md`
+  and the development install describe the rules; `tests/test_check_phi.py`
+  covers the checker and the hook.
+
 - **NRRD dose and structure import.** `loadNrrdDose` and
   `loadNrrdStructure` complete the NRRD set beside `loadNrrdScan`; each
   passes the file to its NIfTI counterpart, which reads NRRD through the
@@ -43,7 +53,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   references; and a *Patch-wise Haralick maps* section in the texture filters guide.
   The agent skill (`skills/pycerr`) lists both.
 
+- **urOMT user guide** (`docs/user_guide/uromt.rst`): what urOMT estimates
+  from a DCE-MRI series, a synthetic example that runs in seconds, the
+  contents of a stored run, per-interval maps and surface flux, pathline
+  options, the desktop viewer and matplotlib views, NIfTI export, the main
+  settings, and speed options (threads, FFT-friendly box, GPU).
+
+- **User guides for IMRTP, DCE-MRI features and DICOM export.**
+  `docs/user_guide/imrtp.rst` covers QIB beamlet dose calculation, the IMRT
+  problem model, RTPLAN import, the IMRTP GUI, custom dose engines, lattice
+  radiotherapy, and the pyRadPlan and PortPy bridges.
+  `docs/user_guide/mri_metrics.rst` covers semi-quantitative DCE-MRI uptake
+  features as relative enhancement or concentration, voxel-wise maps and scan
+  timing, with a synthetic series whose concentration is recovered to 0.2 %.
+  `docs/user_guide/dcm_export.rst` covers exporting scans, RTSTRUCT, RTDOSE,
+  RTPLAN and REG, with the series options and a round-trip check. Every
+  example was run.
+
+- **Viewers user guide** (`docs/user_guide/viewers.rst`): the desktop and
+  notebook viewers side by side, opening the desktop viewer (command line,
+  `launch`, `show`, drag and drop), its panels, mouse and keyboard controls,
+  menus and tools, the scripting API, screenshots with `capture` (offscreen
+  too), refreshing after `planC` changes, and the notebook viewer. Its two
+  figures are made by `docs/_figure_scripts/viewers.py`.
+
 ### Changed
+
+- **Shorter README and a new Installation page.** The README is now a landing
+  page: logo, badges, a short description and viewer screenshot, a features
+  table linking to each user-guide page, a two-line install, one example, links
+  to the documentation, and how to cite pyCERR. The full install details
+  (extras, Qt versions, AI-model requirements, Colab, development installs)
+  moved to `docs/installation.rst`, first under Getting started; the example
+  snippets are covered by the quickstart and user guides. Images and links are
+  absolute so the README also renders on PyPI.
+
+- **pyRadPlan 0.9.0 is the supported version for the pyRadPlan bridge.**
+  pyRadPlan 0.10 changed what its optimizer returns, which the bridge does not
+  handle; the bridge's install hint and import error now name
+  `pyRadPlan==0.9.0`.
+
+- **API reference covers every module.** Added pages or entries for
+  `cerr.uromt`, `cerr.dataclasses.uromt`, `cerr.imrtp.lattice`,
+  `portpy_bridge`, `pyradplan_bridge`, `cerr.roe.roe_gui`,
+  `cerr.radiomics.local_update` and `cerr.viewer.pycerr_gui.common`; package
+  and module docstrings for the modules that lacked them; class docstrings for
+  `Deform`, `Header`, `IM`, `UniformScanInfo`, `UROMT`, `ScatterParams` and
+  `VMCParams`. Docstrings that rendered wrongly (missing blank lines before
+  sections, `|x|` read as substitutions, unindented lists) were fixed, and the
+  Sphinx build went from about 300 warnings to one (the napari viewer, which
+  is not documented). `getResampledGrid`, `lawsEnergyFilter`,
+  `parotidSCRRFn` and `paintSpheres` docstrings were corrected: resampling
+  resolution is in cm, and lattice sphere vertices are in the scan's cm
+  coordinates, not mm.
+- **The pyCERR agent skill** lists urOMT in its task table and reference
+  pages, and the desktop-viewer reference documents `set_uromt_overlay`.
 
 - **Radiomics documentation lists every setting.** The radiomics guide now has a
   reference for each block of the settings file (`imageType`, `resample`, `cropToMask`,
@@ -76,6 +140,68 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The desktop viewer and the ROE GUI could not be imported after pyplot on
+  a machine without a display.** Both called `matplotlib.use("QtAgg")` at
+  import, which raises once pyplot is running headless, so offscreen figure
+  scripts (`registration_qa.py`) and some notebook sessions failed. The switch
+  is now attempted and skipped when refused; the windows build their Qt
+  canvases directly, so they work either way.
+- **`NbViewer.export_dvh` returned the CSV path** instead of
+  `(doseAxis, table)` as documented and as the desktop viewer does. It now
+  returns the tuple.
+- **Docs build with Qt installed:** Qt signal attributes were documented with
+  the binding's generic docstring, which is not valid reStructuredText (10
+  warnings). `docs/conf.py` now skips them.
+- **Viewer docstrings:** `NbViewer.refresh` says what it updates (existing
+  objects, not new ones); the notebook viewer's module docstring imports from
+  `cerr.viewer.pycerr_nbviewer` instead of a copied file; the skill's
+  desktop-viewer reference says to use `after_load(keep_view=True)` after
+  adding objects to `planC`.
+
+- **DCE-MRI `SignalEnhancementRatio` was wrong for both signal types.** It
+  is defined as (S2 - S0) / (S1 - S0), with S1 the peak and S2 the last frame.
+  For RSE the curve is already S/S0 - 1, but 1 was subtracted again; for CC the
+  baseline *signal* was subtracted from concentrations, so the ratio was always
+  close to 1. Both now use last value over peak. On a synthetic series the RSE
+  ratio went from 0.865 to the true 0.928, and the voxel-wise CC ratios from
+  about 1 to the true values. Covered by `tests/test_dce_mri_features.py`.
+- **`getAcqTime` messages.** It named acquisitionTime's tag as (0020,010)
+  instead of (0008,0032), and printed "Skipping..." when acquisition times
+  were valid and used, but nothing when it fell back to trigger time. It now
+  reports the fallback only when it happens.
+- **`test_dcm_export_rtstruct.py`** passed the series description under
+  `'SeriesDescription'`, which the exporter ignores; it now uses
+  `'seriesDescription'` and checks that the description is written.
+
+- **RTDOSE export of doses created in pyCERR had no frame of reference.**
+  `importDoseArray` left `frameOfReferenceUID` empty, so an RTDOSE exported
+  from a QIB, pyRadPlan or other computed dose could not be associated with its
+  CT when loaded back (`loadDcmDir` raised a `TypeError`). The dose now takes
+  its associated scan's frame of reference, and `rtdose_iod.create` falls back
+  to the scan's for doses saved before this fix. Covered by
+  `tests/test_dcm_export_rtdose.py`.
+- **`calcROIuptakeFeatures` docstring** now says it returns
+  `(featureList, basePts)`.
+
+- **Patch-wise Haralick maps** (`HaralickCooccurance`):
+  - Probabilities are now the counts divided by their total, as in the scalar GLCM,
+    instead of the total + 1e-5, with log2(p + 1e-10) in the entropy (about 1e-7 relative);
+    features are instead set explicitly where undefined: 0 for a patch without valid
+    voxel pairs (Haralick correlation was -1), and 0 for the correlations of a uniform
+    patch. The cluDiss example in the docs gives the same values.
+  - Feature extraction from the maps failed with `binWidth` (`KeyError: 'NumLevels'`); the
+    keys now record `binwidth<w>`. A list of types or `"all"` used one map under a
+    misleading key; it now raises a `ValueError` asking for a single `Type`.
+  - `generateTextureMapFromPlanC` gave every map of a multi-map filter the same label;
+    each scan is now labelled with the filter and map, e.g. `HaralickCooccurance_Entropy`
+    (filters that return one map keep the filter name).
+  - The texture guide gives each feature's formula and its scalar GLCM counterpart, the
+    grey-level formulas (and how `NumLevels` differs from `binNum`), when `Directionality`
+    1 adds pairs across slices, and how to extract features from the maps.
+  - Validated against ITK's `CoocurrenceTextureFeaturesImageFilter`: the texture guide
+    lists the conventions matched and the agreement per feature, and
+    `tests/test_patch_glcm_itk.py` repeats the comparison when `itk-texturefeatures` is
+    installed (skipped otherwise).
 - **Radiomics settings and filters** (found while documenting every setting; regression
   tests in `tests/test_radiomics_settings_fixes.py`, IBSI-1/IBSI-2 reference values
   unchanged):

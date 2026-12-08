@@ -1,3 +1,11 @@
+"""Dose-volume histograms and dose metrics.
+
+:func:`getDVH` returns the dose and volume of each voxel of a structure, :func:`doseHist`
+bins them into a histogram, and the metric functions (:func:`Dx`, :func:`Vx`,
+:func:`meanDose`, :func:`minDose`, :func:`maxDose`, :func:`medianDose`, :func:`MOHx`,
+:func:`MOCx`, :func:`eud`) compute standard DVH metrics from it. See the
+:doc:`/user_guide/dvh` guide.
+"""
 import numpy as np
 from cerr.dataclasses import scan as scn
 

@@ -16,14 +16,14 @@ def calcNGTDM(scan_array, patch_size, numGrLevels):
         numGrLevels (int): Number of gray levels.
 
     Returns:
-        tuple: ``(s, p, Nvc)``:
-            s (np.ndarray): (numGrLevels x 1) sum of absolute differences between each voxel's
-                gray level and the mean of its neighbourhood, per gray level.
-            p (np.ndarray): (numGrLevels x 1) gray level probabilities over voxels with a valid
-                neighbourhood (IBSI n_i / N_v,c).
-            Nvc (int): number of voxels with a valid neighbourhood.
+        tuple: ``(s, p, Nvc)``, which can be passed to ``ngtdmToScalarFeatures`` to get NGTDM
+        texture features:
 
-        The output can be passed to ngtdmToScalarFeatures to get NGTDM texture features.
+        * ``s`` (np.ndarray): (numGrLevels x 1) sum of absolute differences between each
+          voxel's gray level and the mean of its neighbourhood, per gray level.
+        * ``p`` (np.ndarray): (numGrLevels x 1) gray level probabilities over voxels with a
+          valid neighbourhood (IBSI n_i / N_v,c).
+        * ``Nvc`` (int): number of voxels with a valid neighbourhood.
 
     """
 

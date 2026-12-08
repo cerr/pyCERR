@@ -51,3 +51,16 @@ ENV/
 # Not released; a private skill build can include the examples (see
 # tools/build_pycerr_skill.py --examples/--out), written outside the repo.
 training_data/
+
+# Local analysis scripts. These have held real patient paths and IDs, so only
+# the example scripts listed here are tracked; add new ones with an explicit
+# exception after checking them (python tools/check_phi.py FILE).
+cerr/scripts/*
+!cerr/scripts/bench_uromt_overlay.py
+!cerr/scripts/demo_imrtp_gui.py
+!cerr/scripts/structure_consensus_example.py
+!cerr/scripts/uromt_matlab_compare.py
+
+# Local Claude Code settings (paths, commands and data locations on this machine)
+.claude/settings.local.json
+.claude/worktrees/

@@ -159,7 +159,7 @@ def paintSpheres(verticesXYZ, sphereRadius, xV, yV, zV, maskShape):
     """Rasterize spheres of a given radius at each vertex into a binary mask.
 
     Args:
-        verticesXYZ (np.ndarray): (N, 3) vertex centres in (x, y, z) mm.
+        verticesXYZ (np.ndarray): (N, 3) vertex centres (x, y, z), in the units of xV/yV/zV.
         sphereRadius (float): Sphere radius in the same units as xV/yV/zV.
         xV, yV, zV (np.ndarray): Grid coordinate vectors (pyCERR cm coords).
         maskShape (tuple): (nRows, nCols, nSlices) of the output mask.

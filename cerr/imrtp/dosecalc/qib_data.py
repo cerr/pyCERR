@@ -5,14 +5,15 @@ Loader for the QIB (Quadrant Infinite Beam) pencil-beam kernel data.
 Python port of Matlab CERR ``IMRTP/loadPBData.m``.
 
 The QIB algorithm is based on an analytical fit of Monte-Carlo generated
-pencil-beam data due to Ahnesjo et al. [Med. Phys. 19, 263-273 (1992)]:
+pencil-beam data due to Ahnesjo et al. [Med. Phys. 19, 263-273 (1992)]::
 
     D(r, z) = A(z) exp(-a(z) r)/r + B(z) exp(-b(z) r)/r
 
 with fast table look-up of *quadrant infinite integrals* (integrals of the
 exponential / Gaussian kernel over an infinite 2-D quadrant).
 
-Data files (in ``dosecalc/QIBData/``):
+Data files (in ``dosecalc/QIBData/``)::
+
     aahn_6b.dat / aahn_18b.dat  depth tables of A, a, B, b for 6 / 18 MV
     qib_tables.npz              ``QIB`` and ``QIBGauss`` quadrant-integral
                                 lookup tables (1593 x 1593, originally
@@ -87,7 +88,7 @@ def loadPBData() -> QIBDataS:
     Port of ``loadPBData.m``.
 
     Returns:
-        QIBDataS: The kernel data (cached after the first call).
+        cerr.imrtp.dosecalc.qib_data.QIBDataS: The kernel data (cached after the first call).
     """
     global _CACHE
     if _CACHE is not None:

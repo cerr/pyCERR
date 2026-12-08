@@ -1,0 +1,2 @@
+# Git hooks are shell scripts; CRLF line endings break them, so keep LF.
+tools/git-hooks/* text eol=lf

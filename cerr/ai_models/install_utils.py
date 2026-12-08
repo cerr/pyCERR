@@ -2,7 +2,7 @@
 
 Supported models are logged in cerr/ai_models/model_list.py.
 
-A model repository serves one or more models. It is cloned to ``<installDir>/<repo>`` and holds:
+A model repository serves one or more models. It is cloned to ``<installDir>/<repo>`` and holds::
 
     models.yaml          model registry (one entry per model)
     get_weights.py       installs a model's weights into the repository's weights/ folder
@@ -294,8 +294,8 @@ def _stripPytorchIndex(reqFile, outDir):
 def buildEnv(repoPath, rebuild=False):
     """Build the repository's uv environment in <repoPath>/.venv.
 
-    Creates the environment with the Python version from uv_config.txt, then installs every
-    requirements/*.txt in name order with the uv_flags from uv_config.txt.
+    Creates the environment with the Python version from ``uv_config.txt``, then installs every
+    ``requirements/*.txt`` in name order with the ``uv_flags`` from ``uv_config.txt``.
 
     Args:
         repoPath (str or pathlib.Path): path to the model repository clone.

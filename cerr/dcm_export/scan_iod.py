@@ -1,6 +1,9 @@
 # Module to export scan (CT, MR, PT, ...) to DICOM image series
 #
 # APA, 7/3/2026
+"""Export a ``planC.scan`` object (CT, MR, PT, ...) to a DICOM image series, one file per
+slice, with pixel values scaled back to DICOM storage units.
+"""
 
 import os
 from datetime import datetime

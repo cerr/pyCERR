@@ -1,3 +1,6 @@
+"""Fast bilinear and trilinear interpolation (Python ports of CERR's ``finterp2`` and
+``finterp3``).
+"""
 import numpy as np
 from scipy.interpolate import interp2d
 

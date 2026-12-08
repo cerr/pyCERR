@@ -4,14 +4,14 @@ roe_gui.py — Radiotherapy Outcomes Explorer (ROE) GUI for pyCERR
 A Qt (qtpy: PyQt5/PyQt6) + matplotlib interactive tool for exploring NTCP/TCP/BED
 dosimetric model outcomes as a function of dose scale or fractionation.
 
-Usage
------
+Usage::
+
     from cerr.roe.roe_gui import launch
     win = launch(planC)          # pass an existing planC
     win = launch()               # open with empty planC
 
-Layout
-------
+Layout::
+
     QMainWindow
     └── QSplitter (horizontal)
         ├── Left panel (360 px fixed)  — QTabWidget
@@ -74,7 +74,14 @@ from qtpy.QtWidgets import (
 # Matplotlib / backend
 # ---------------------------------------------------------------------------
 import matplotlib
-matplotlib.use("QtAgg")
+try:
+    # Put pyplot on Qt too when that is possible. The windows build their Qt
+    # canvases directly, so they work either way; the switch is refused when
+    # pyplot is already running headless (e.g. imported on a server without a
+    # display before this module), and failing the import there would be wrong.
+    matplotlib.use("QtAgg")
+except ImportError:
+    pass
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 import matplotlib.lines as mlines

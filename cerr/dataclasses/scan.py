@@ -124,6 +124,7 @@ class Scan:
 
     def getScanArray(self):
         """ Routine to obtain image in the units defined in planC.scan[scanNum].scanInfo[slcNum].imageUnits
+
         Returns:
              np.ndarray: CTOffset is added to to scanArray such that the resulting array is in
                          real world units such as HU, SUV
@@ -450,9 +451,9 @@ class Scan:
         """ Routine to convert pixel array from DICOM storage units to real world units.
 
         Args:
-            opts (dict): Dictionary of options to convert to real world units. Currrently, only one option
-             if supported - importMRPreciseValueFlag (yes or no) to specify whether to convert MR image from
-              Philips scanner to precise values.
+            opts (dict): Dictionary of options to convert to real world units. Currently only one
+                option is supported: ``importMRPreciseValueFlag`` ("yes" or "no"), whether to
+                convert MR images from Philips scanners to precise values.
 
         """
 

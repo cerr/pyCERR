@@ -21,6 +21,7 @@ def meanFilter(scan3M, kernelSize, absFlag=False):
         scan3M (np.ndarray): Input image matrix.
         kernelSize (np.array): Size of filter kernel [nRow, nCol, nSlc].
         absFlag (bool): [optional, default:False] Flag to use absolute intensities.
+
     Returns:
         np.ndarray(dtype=float): Mean filter response.
 
@@ -57,6 +58,7 @@ def sobelFilter(scan3M):
 
     Args:
         scan3M (np.ndarray): 3D input scan matrix (a 2D image is also accepted).
+
     Returns:
         np.ndarray(dtype=float): gradient magnitude
         np.ndarray(dtype=float): gradient direction
@@ -269,8 +271,7 @@ def gaborFilter(scan3M, sigma, wavelength, gamma, thetaV,\
 
 def gaborFilter3d(scan3M, sigma, wavelength, gamma, thetaV,\
                   aggS, radius=None, paddingV=None):
-    """gaborFilter3d
-    Function to return Gabor filter responses aggregated across the 3 orthogonal planes
+    """Function to return Gabor filter responses aggregated across the 3 orthogonal planes
     (IBSI-compatible)
 
     Args:
@@ -390,8 +391,7 @@ def get3dLawsMask(x, y, z):
 
 
 def getLawsMasks(direction='all', filterType='all', normFlag=False):
-    """getLawsMasks
-    Function to get Laws filter kernels.
+    """Function to get Laws filter kernels.
 
     Args:
         direction (string): [optional, default='all'] specifying '2d', '3d' or 'All'
@@ -783,32 +783,27 @@ def energyFilter(tex3M, mask3M, texPadFlag, texPadSizeV, texPadMethod,\
 def lawsEnergyFilter(scan3M, mask3M, direction, filterDim, normFlag,\
                      lawsPadFlag, lawsPadSizeV,lawsPadMethod, energyKernelSizeV,\
                      energyPadSizeV, energyPadMethod):
-    """Function to compute local mean of absolute values of laws filter response
+    """Local mean of the absolute values of a Laws filter response (Laws energy).
 
     Args:
         scan3M (np.ndarray): 3D scan.
         mask3M (np.ndarray(dtype=bool)): 3D mask.
-        direction (string): Specifying '2d', '3d' or 'All'.
-        filterDim (string): Specifying '3', '5', 'all', or a combination
-                    of any 2 (if 2d) or 3 (if 3d) of E3, L3, S3, E5, L5, S5.
-        normFlag (bool): Flag to normalize kernel coefficients if set to True.
-                  Normalization ensures average pixel in filtered image
-                  is as bright as the average pixel in the original image.
-        lawsPadFlag (bool): Flag to indicate if padding was applied to compute
-                     Laws filter response.
-        lawsPadSizeV (np.array(dtype=int)): Amount of padding applied to compute Laws
-                 filter response.
-        lawsPadMethod (string): Padding method applied to compute Laws filter response.
-        energyKernelSizeV (np.array(dtype=int)): Patch size used to calculate local energy
-                      [numRows numCols num_slc] in voxels.
-        energyPadMethod (string): Padding method applied to
-                   calculate local energy.
-        energyPadSizeV (np.array(dtype=int)): Amount padding applied to
-                   calculate local energy [numRows numCols num_slc] in voxels.
+        direction (string): ``'2d'``, ``'3d'`` or ``'all'``.
+        filterDim (string): ``'3'``, ``'5'``, ``'all'``, or a kernel name combining 2 (2D) or
+            3 (3D) of L3, E3, S3, L5, E5, S5, R5 and W5, e.g. ``'E5L5S5'``.
+        normFlag (bool): Normalize the kernels if True (each 1D kernel scaled to unit length).
+        lawsPadFlag (bool): Whether padding was applied to compute the Laws filter response.
+        lawsPadSizeV (np.array(dtype=int)): Padding applied to compute the Laws filter response.
+        lawsPadMethod (string): Padding method applied to compute the Laws filter response.
+        energyKernelSizeV (np.array(dtype=int)): Patch size for the local energy,
+            ``[numRows, numCols, numSlices]`` in voxels.
+        energyPadMethod (string): Padding method applied to calculate the local energy.
+        energyPadSizeV (np.array(dtype=int)): Padding applied to calculate the local energy,
+            ``[numRows, numCols, numSlices]`` in voxels.
 
-   Returns:
-        outS (dict): Filter responses for specified directions and filter types.
-   """
+    Returns:
+        dict: Filter responses for the specified directions and filter types.
+    """
 
     # Compute Laws filter(s) reponse(s)
     lawMaps = lawsFilter(scan3M, direction, filterDim, normFlag)
@@ -963,6 +958,7 @@ def decomposeLOC(x, lo, hi, first, sizeV):
 def swt(sigV, level, loD, hiD):
     """
     Replicates MATLAB's swt 1D behavior using custom filters and symmetric padding.
+
     Args:
         sigV (np.array): 1D signal
         level (int)    : No. of decomposition levels
@@ -1015,6 +1011,7 @@ def swt2(imgM, level, loD, hiD):
         level (int)      : No. of decomposition levels
         loD (np.array)   : Low-pass decomposition filter
         hiD (np.array)   : High-pass decomposition filter
+
     Returns:
         a: list of approximation coefficients per level
         h: list of horizontal wavelet coefficients per level
@@ -1412,6 +1409,7 @@ def rotate3dSequence(vol3M, index, sign):
 def flipSequenceForWavelets(vol3M, index, sign):
     """
     Function to flip 2D or 3D arrays by 180 degrees around a specified axis.
+
     Args:
         vol3M (np.ndarray): 3D scan.
         index (int): Flip index from (0,1,2...,7)

@@ -404,6 +404,7 @@ def computeBoundingBox(binaryMaskM, is2DFlag=False, maskFlag=0):
                   slice-wise extents if true.
         maskFlag (int): [optional, default=0] If maskFlag > 0, it is interpreted as a
                          padding parameter.
+
     Returns:
         minr (int): Start of mask along rows.
         maxr(int): End of mask along rows.
@@ -482,6 +483,7 @@ def closeMask(mask3M, inputResV, structuringElementSizeCm, shape='flat'):
         inputResV (np.array): Physical Resolution of the mask in cm.
         structuringElementSizeCm( float): Size of structuring element for closing in cm
         shape (str): Shape of structuring element. May be 'flat', 'disk', or 'sphere'.
+
     Returns:
         filledMask3M (np.ndarray(dtype=bool)): Filled mask.
     """

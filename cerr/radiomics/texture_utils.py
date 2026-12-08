@@ -1,3 +1,8 @@
+"""Texture-filter entry points: read filter settings from JSON (:func:`loadSettingsFromFile`),
+filter an array (:func:`processImage`), or filter a scan in ``planC`` and add the response
+maps as new scans (:func:`generateTextureMapFromPlanC`). See the
+:doc:`/user_guide/texture` guide.
+"""
 import json
 
 import numpy as np
@@ -43,11 +48,13 @@ def loadSettingsFromFile(settingsFile, scanNum=None, planC=None):
 def processImage(filterType, scan3M, mask3M, paramS):
     """
     Function to process scan using selected filter and parameters
+
     Args:
         filterType (string): Name of supported filter.
         scan3M (np.ndarray): 3D scan.
         mask3M (np.ndarray(dtype=bool)): 3D binary mask.
         paramS (dict): Parameters (read from JSON).
+
     Returns:
         outS(dict): Containing response maps for each filter type.
 
@@ -358,7 +365,9 @@ def generateTextureMapFromPlanC(planC, scanNum, strNum, configFilePath):
                 xV = xV[validPadSizeV[2]:texSizeV[1] - validPadSizeV[3]]
                 zV = zV[validPadSizeV[4]:texSizeV[2] - validPadSizeV[5]]
 
-                planC = pc.importScanArray(filtScan3M, xV, yV, zV, filterType, scanNum, planC)
+                # Label each map; with several maps, add the map name (e.g. HaralickCooccurance_Entropy)
+                mapLabel = filterType if len(fieldnames) == 1 else f"{filterType}_{fieldnames[nOut]}"
+                planC = pc.importScanArray(filtScan3M, xV, yV, zV, mapLabel, scanNum, planC)
                 #assocScanNum = len(planC.scan)-1
                 #assocStrName = 'processed_' + strName
                 #strNum = None

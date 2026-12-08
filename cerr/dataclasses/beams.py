@@ -36,6 +36,7 @@ def get_empty_np_array():
 @dataclass
 class Beams:
     """This class defines data object for Beams in an RTPlan. The metadata is populated from DICOM.
+
     Attributes:
         PatientName (str): Patient's name
         PatientID (str): Patient's ID
@@ -107,6 +108,7 @@ class Beams:
 @dataclass
 class ReferenceSeq:
     """This class defines referenced sequence.
+
     Attributes:
         ReferencedSOPClassUID (str): Referenced SOP class UID
         ReferencedSOPInstanceUID (str): Referenced SOP instance UID
@@ -118,6 +120,7 @@ class ReferenceSeq:
 @dataclass
 class PatientSetupSeq:
     """This class defines patient setup sequence.
+
     Attributes:
         PatientSetupNumber (int): Identification number of the Patient Setup as per (300A,0182) DICOM tag
         PatientPosition (str): Patient position descriptor relative to the equipment as per (0018,5100) DICOM tag
@@ -129,6 +132,7 @@ class PatientSetupSeq:
 
 class DoseReferenceSeq:
     """This class defines sequence of dose references.
+
     Attributes:
         DoseReferenceType (str): Type of dose reference (TARGET, ORGAN_AT_RISK)
         DoseReferenceUID (str): Unique identifier for dose reference
@@ -147,6 +151,7 @@ class DoseReferenceSeq:
 @dataclass
 class BeamLimitingDevicePositionSeq:
     """This class defines data model for Sequence of beam limiting device (collimator) jaw or leaf (element) positions.
+
     Attributes:
         RTBeamLimitingDeviceType (str): Type of beam limiting device (collimator) as per (300A,00B8) DICOM tag
         LeafJawPositions (np.array): Positions of beam limiting device (collimator) leaf (element) or jaw pairs (in mm)
@@ -159,6 +164,7 @@ class BeamLimitingDevicePositionSeq:
 @dataclass
 class ControlPointSequence:
     """This class defines data model for the Sequence of machine configurations describing treatment beam.
+
     Attributes:
         BeamLimitingDevicePositionSequence (np.array): Sequence of beam limiting device (collimator) jaw or leaf (element)
             positions as per (300A,011A) DICOM tag.
@@ -202,6 +208,7 @@ class ControlPointSequence:
 class RefBeamSeq:
     """This class defies data model for the sequence of Beams in current Fraction Group contributing to dose
     as per (300C,0004) DICOM tag.
+
     Attributes:
         ReferencedBeamNumber (int): Uniquely identifies Beam specified by Beam Number as per (300C,0006) DICOM tag
         BeamMeterset (float): Meterset duration over which image is to be acquired, specified in Monitor units (MU)
@@ -214,6 +221,7 @@ class RefBeamSeq:
 @dataclass
 class FractionGroupSeq:
     """This class defines data model for Sequence of Fraction Groups in current Fraction Scheme as per (300A,0070) DICOM tag.
+
     Attributes:
         FractionGroupNumber (int): Identification number of the Fraction Group as per (300A,0071)
         NumberOfFractionsPlanned (int): Total number of treatments (Fractions) prescribed for current Fraction Group as per (300A,0078)
@@ -233,6 +241,7 @@ class FractionGroupSeq:
 @dataclass
 class BeamSeq:
     """This class defines data model for Sequence of treatment beams for current RT Plan as per (300A,00B0) DICOM tag.
+
     Attributes:
         Manufacturer (str): Manufacturer of the equipment to be used for beam delivery as per (0008,0070)
         BeamName (str): primary beam identifier (often referred to as "field identifier") as per (300A,00C2)

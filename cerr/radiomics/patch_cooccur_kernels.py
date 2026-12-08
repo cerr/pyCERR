@@ -29,8 +29,16 @@ MAX_DENSE_CELLS = 1 << 22
 @njit(inline='always')
 def _writeFeatures(uniqCodes, uniqCnts, nu, k, nL, margin, rowsTouched, nRows,
                    outIndex, out, r, c, s):
-    """Haralick features of one voxel from its distinct cells and counts (CERR formulas)."""
-    denom = k + 1e-5                      # CERR normalizes by (total + 1e-5)
+    """Haralick features of one voxel from its distinct cells and counts.
+
+    Probabilities are counts / total, so they sum to 1. A patch without any valid voxel
+    pair has all features 0; correlations are 0 where their variance is 0.
+    """
+    if k == 0:
+        for m in range(nRows):
+            margin[rowsTouched[m]] = 0
+        return                            # out[...] is zero-initialized
+    denom = float(k)
     energy = 0.0
     entropy = 0.0
     sumAvg = 0.0
@@ -45,7 +53,7 @@ def _writeFeatures(uniqCodes, uniqCnts, nu, k, nL, margin, rowsTouched, nRows,
         j = code % nL + 1
         d = i - j
         energy += p * p
-        entropy -= p * np.log2(p + 1e-10)
+        entropy -= p * np.log2(p)         # p > 0 for every stored cell
         sumAvg += (i + j) * p
         invDiffMom += p / (1.0 + d * d)
         contrast += d * d * p
@@ -75,8 +83,7 @@ def _writeFeatures(uniqCodes, uniqCnts, nu, k, nL, margin, rowsTouched, nRows,
         sumPx2 += px * px
         margin[rowsTouched[m]] = 0
     muX = 1.0 / nL
-    sumP = k / denom
-    sigX = (sumPx2 - 2.0 * muX * sumP + nL * muX * muX) / nL
+    sigX = (sumPx2 - 2.0 * muX + nL * muX * muX) / nL      # sum of p is 1
 
     if outIndex[ENERGY] >= 0:
         out[outIndex[ENERGY], r, c, s] = energy
@@ -85,7 +92,7 @@ def _writeFeatures(uniqCodes, uniqCnts, nu, k, nL, margin, rowsTouched, nRows,
     if outIndex[SUM_AVG] >= 0:
         out[outIndex[SUM_AVG], r, c, s] = sumAvg
     if outIndex[CORR] >= 0:
-        out[outIndex[CORR], r, c, s] = cov / (sig + 1e-10)
+        out[outIndex[CORR], r, c, s] = cov / sig if sig > 0 else 0.0
     if outIndex[INV_DIFF_MOM] >= 0:
         out[outIndex[INV_DIFF_MOM], r, c, s] = invDiffMom
     if outIndex[CONTRAST] >= 0:
@@ -95,7 +102,7 @@ def _writeFeatures(uniqCodes, uniqCnts, nu, k, nL, margin, rowsTouched, nRows,
     if outIndex[CLUST_PROMINENCE] >= 0:
         out[outIndex[CLUST_PROMINENCE], r, c, s] = prominence
     if outIndex[HARAL_CORR] >= 0:
-        out[outIndex[HARAL_CORR], r, c, s] = (sumIJ - muX * muX) / (sigX + np.finfo(np.float64).eps)
+        out[outIndex[HARAL_CORR], r, c, s] = (sumIJ - muX * muX) / sigX if sigX > 0 else 0.0
 
 
 @njit(parallel=True, cache=True, nogil=True)
