@@ -268,10 +268,11 @@ def coxFn(paramDict, doseBinList, volHistList):
 
     Args:
           paramDict: Dictionary specifying baseline hazard, predictors and coefficients.
-                     An optional 'outputType' entry selects what is returned:
-                     'hazard' for the hazard, 'survival' for the probability of
-                     remaining event-free. Omitted, the actuarial probability of
-                     the event is returned.
+                     - 'outputType' [optional]:  selects what is returned:
+                     'hazard', 'survival', or (default) the actuarial probability.
+                     - Known baseline hazards at fixed follow-up times can be applied
+                     by specifying baselineHazard as 'valByTime', keyed by time, along with timeMonths.
+                     -'timeMonths': predictor used to select teh baseline hazard (weight:0).
           doseBinList: List of dose bins for input structures.
           volHistList: List of volumes corresponding to dose bins.
 
@@ -336,6 +337,24 @@ def coxFn(paramDict, doseBinList, volHistList):
 
         return coeff, par, paramList
 
+    # Baseline hazard tabulated at fixed follow-up times: select the one asked for
+    hazardS = paramDict.get('baselineHazard', {})
+    if 'valByTime' in hazardS:
+        hazardByTime = {float(t): h for t, h in hazardS['valByTime'].items()}
+        validTimes = ', '.join(f'{t:g}' for t in sorted(hazardByTime))
+        timeVal = paramDict.get('timeMonths', {}).get('val')
+        try:
+            timeKey = float(timeVal)
+        except (TypeError, ValueError):
+            timeKey = None
+        if timeKey not in hazardByTime:
+            raise ValueError(f"timeMonths must be one of {validTimes}")
+        H0val = hazardByTime[timeKey]
+        if H0val is None:
+            raise ValueError(f"No baseline hazard was provided for timeMonths = {timeVal}")
+        paramDict = copy.deepcopy(paramDict)
+        paramDict['baselineHazard'] = {'weight': 1, 'val': H0val}
+
     betaV, xV, paramList = _getParCoeff(paramDict, 'weight', doseBinList, volHistList)
 
     # Find baseline hazard
@@ -350,13 +369,13 @@ def coxFn(paramDict, doseBinList, volHistList):
 
     outType = paramDict.get('outputType', {}).get('val', '').lower()
     if outType == 'hazard':
-        prob = _calcHazard(H0, np.array(betaV), np.array(xV))
+        outVal = _calcHazard(H0, np.array(betaV), np.array(xV))
     elif outType == 'survival':
-        prob = 1 - _calcPa(H0, np.array(betaV), np.array(xV))
+        outVal = 1 - _calcPa(H0, np.array(betaV), np.array(xV))
     else:
-        prob = _calcPa(H0, np.array(betaV), np.array(xV))
+        outVal = _calcPa(H0, np.array(betaV), np.array(xV))
 
-    return prob
+    return outVal
 
 
 def biexpFn(paramDict, doseBinList, volHistList):
