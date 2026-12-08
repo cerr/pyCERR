@@ -27,7 +27,7 @@ def _categories(text):
     ("d = '/data/cohort/" + FAKE_ID + "/CT'", 'record-number folder in a path'),
     ("f = 'moving/0_patient_" + FAKE_ID + "_CT.nii.gz'", 'patient number in a file name'),
     (r"d = r'L:\cohort\ab\D2000_01_01\CT'", 'dated study folder'),
-    (r"d = r'<path removed>'", 'dated study folder'),
+    (r"d = r'N:\cohort\20000101-1.2.3.4\CT'", 'dated study folder'),
     ("uid = '1.2.840.99999.1.2.3.4.5.6'", 'institutional DICOM UID'),
     ("ssn = '000-12-3456'", 'social security number'),
 ])
