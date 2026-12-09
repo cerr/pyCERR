@@ -1750,7 +1750,7 @@ def importStructureMask(mask3M, assocScanNum, structName, planC, structNum=None)
     return planC
 
 
-def orientationGroup(orientation, knownOrientations, tolerance=1e-3):
+def _orientationGroup(orientation, knownOrientations, tolerance=1e-3):
     """Index of an ImageOrientationPatient within the orientations of its series, adding it when it is new. Compared
     with a tolerance, not rounded: values of one volume can differ by a hair, also across a rounding boundary.
 
@@ -1822,7 +1822,7 @@ def parseDcmHeader(fileList):
                     val = ''
                 tag_vals.append(val)
             orientations = seriesOrientations.setdefault(tag_vals[3], [])
-            tag_vals.append(orientationGroup(ds[orientationTag].value, orientations) if orientationTag in ds else 0)
+            tag_vals.append(_orientationGroup(ds[orientationTag].value, orientations) if orientationTag in ds else 0)
             tag_vals.append(ds.filename)
             img_meta.append(tag_vals)
     df = pd.DataFrame(img_meta,columns=tag_heading)

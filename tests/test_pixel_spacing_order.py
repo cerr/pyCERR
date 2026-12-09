@@ -50,6 +50,15 @@ def new_file(sop_class):
     return ds
 
 
+def save(ds, path):
+    """Write a standard DICOM file (preamble and file meta) with pydicom 2.x or 3.x."""
+    try:
+        ds.save_as(path, enforce_file_format=True)  # pydicom >= 3.0
+    except TypeError:  # pydicom 2.x has no enforce_file_format
+        ds.is_little_endian, ds.is_implicit_VR = True, False
+        ds.save_as(path, write_like_original=False)
+
+
 def hu_volume():
     k, r, c = np.indices((SLICES, ROWS, COLUMNS))
     return 10 * k + r + 2 * c - 100
@@ -77,7 +86,7 @@ def write_course(folder, rotation):
         ds.RescaleIntercept, ds.RescaleSlope = -1024, 1
         ds.PixelData = (plane + 1024).astype("<u2").tobytes()
         (folder / "ct").mkdir(exist_ok=True)
-        ds.save_as(folder / "ct" / f"slice{k:02d}.dcm", enforce_file_format=True)
+        save(ds, folder / "ct" / f"slice{k:02d}.dcm")
         sops.append(ds.SOPInstanceUID)
 
     def image_ref(sop):
@@ -112,7 +121,7 @@ def write_course(folder, rotation):
     observation = Dataset()
     observation.ObservationNumber, observation.ReferencedROINumber, observation.RTROIInterpretedType = 1, 1, "ORGAN"
     ds.StructureSetROISequence, ds.ROIContourSequence, ds.RTROIObservationsSequence = [roi], [item], [observation]
-    ds.save_as(folder / "rtstruct.dcm", enforce_file_format=True)
+    save(ds, folder / "rtstruct.dcm")
 
     ds = new_file(RTDoseStorage)
     ds.Modality, ds.StudyInstanceUID, ds.SeriesInstanceUID, ds.FrameOfReferenceUID = "RTDOSE", study, generate_uid(), frame
@@ -128,7 +137,7 @@ def write_course(folder, rotation):
     ds.HighBit, ds.PixelRepresentation = 15, 0
     ds.DoseGridScaling = DOSE_SCALE
     ds.PixelData = np.round(dose_cube() / DOSE_SCALE).astype("<u2").tobytes()
-    ds.save_as(folder / "rtdose.dcm", enforce_file_format=True)
+    save(ds, folder / "rtdose.dcm")
 
 
 def read_series(folder):
