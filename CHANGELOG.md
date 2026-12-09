@@ -234,6 +234,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   right-side shift was positive, moving that side medially instead of
   laterally. Spacing now comes from the LPS-oriented mask, so anisotropic
   in-plane voxels are also handled.
+- **DICOM `PixelSpacing` was read and written in the wrong order.** It is
+  `[between rows (y), between columns (x)]`, but `grid1Units` (delta y) was set from
+  the second value and `grid2Units` (delta x) from the first; the DICOM export swapped
+  them back. Scans with non-square pixels got a wrong grid: `getSitkImage`,
+  `Image2PhysicalTransM`, x/y coordinates and structure masks were all off, and `getScanXYZVals`
+  did not match the image. The dose transforms (`Image2PhysicalTransM`, RTDOSE export)
+  had the same swap, and `dose.importNii` swapped its x and y grid intervals. Square pixels are not
+  affected. `tests/test_pixel_spacing_order.py` checks all of this against SimpleITK.
+- **A single-slice scan had a slice thickness 10 times too small**, and `getSitkImage`,
+  `structure.createSitkImage` and `getScanSpacing` failed on it (`IndexError`, or `nan` for dz). The new
+  `Scan.getSliceSpacing` gives the distance between slices, from the slice thickness for one slice.
+- **A DICOM series with several image orientations no longer stops the import** with a singular
+  matrix. A localizer is such a series: each orientation now becomes its own scan. Small differences
+  between the orientation values of one volume (up to 0.001 per direction cosine) do not split it.
 
 ## [2.5.4] - 2026-11-19
 
@@ -444,21 +458,6 @@ fail before, pass after).
 
 The first-order, RTSTRUCT and `finterp3` fixes are tested in
 `tests/test_nan_safe_stats_and_exports.py`.
-
-- **DICOM `PixelSpacing` was read and written in the wrong order.** It is
-  `[between rows (y), between columns (x)]`, but `grid1Units` (delta y) was set from
-  the second value and `grid2Units` (delta x) from the first; the DICOM export swapped
-  them back. Scans with non-square pixels got a wrong grid: `getSitkImage`,
-  `Image2PhysicalTransM`, x/y coordinates and structure masks were all off, and `getScanXYZVals`
-  did not match the image. The dose transforms (`Image2PhysicalTransM`, RTDOSE export)
-  had the same swap, and `dose.importNii` swapped its x and y grid intervals. Square pixels are not
-  affected. `tests/test_pixel_spacing_order.py` checks all of this against SimpleITK.
-- **A single-slice scan had a slice thickness 10 times too small**, and `getSitkImage`,
-  `structure.createSitkImage` and `getScanSpacing` failed on it (`IndexError`, or `nan` for dz). The new
-  `Scan.getSliceSpacing` gives the distance between slices, from the slice thickness for one slice.
-- **A DICOM series with several image orientations no longer stops the import** with a singular
-  matrix. A localizer is such a series: each orientation now becomes its own scan. Small differences
-  between the orientation values of one volume (up to 0.001 per direction cosine) do not split it.
 
 ## [2.5.1] - 2026-10-21
 
