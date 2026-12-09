@@ -212,7 +212,7 @@ class Scan:
         xV, yV, zV = self.getScanXYZVals()
         dx = np.abs(xV[1] - xV[0]) * 10
         dy = np.abs(yV[1] - yV[0]) * 10
-        dz = np.abs(zV[1] - zV[0]) * 10
+        dz = self.getSliceSpacing() * 10
         spacing = [dx, dy, dz]
         img_ori = self.scanInfo[0].imageOrientationPatient
         slice_normal = img_ori[[1,2,0]] * img_ori[[5,3,4]] \
@@ -350,9 +350,23 @@ class Scan:
             y_vals_v = np.flip(y_vals_v)
         dx = abs(np.median(np.diff(x_vals_v)))
         dy = abs(np.median(np.diff(y_vals_v)))
-        dz = abs(np.median(np.diff(z_vals_v)))
+        dz = abs(np.median(np.diff(z_vals_v))) if len(z_vals_v) > 1 else self.getSliceSpacing()
         spacing_v = np.array([dx, dy, dz])
         return spacing_v
+
+    def getSliceSpacing(self):
+        """ Routine to get the distance between slices in cm. A single-slice scan has no neighbouring slice:
+        the distance comes from its slice thickness (see convertDcmToCerrVirtualCoords).
+
+        Returns:
+            float: distance between slices in cm
+
+        """
+
+        _, _, zV = self.getScanXYZVals()
+        if len(zV) > 1:
+            return np.abs(zV[1] - zV[0])
+        return np.abs(self.Image2VirtualPhysicalTransM[2, 2])
 
 
     def convertDcmToCerrVirtualCoords(self):
@@ -388,11 +402,11 @@ class Scan:
             ori = info1.imageOrientationPatient
             sliceNormal = ori[[1, 2, 0]] * ori[[5, 3, 4]] \
                 - ori[[2, 0, 1]] * ori[[4, 5, 3]]
-            sliceThickness = info1.sliceThickness
+            sliceThickness = info1.sliceThickness  # cm
             if sliceThickness is None or np.isnan(sliceThickness) \
                     or sliceThickness == 0:
-                sliceThickness = 1.0  # mm fallback when (0018,0050) is absent
-            deltaPosV = sliceNormal * (sliceThickness / 10)  # cm
+                sliceThickness = 0.1  # 1 mm fallback when (0018,0050) is absent
+            deltaPosV = sliceNormal * sliceThickness  # cm
         else:
             if flipSliceOrderFlag(self): # np.all(np.sign(zDiff) < 0):
                 info1 = self.scanInfo[-1]
@@ -828,7 +842,7 @@ class Scan:
                     dcmNameScanInfoDict[dcmCerrNameMap[key]] = scanInfoDict[key]
                     if isinstance(dcmNameScanInfoDict[dcmCerrNameMap[key]], np.ndarray):
                         dcmNameScanInfoDict[dcmCerrNameMap[key]] = dcmNameScanInfoDict[dcmCerrNameMap[key]].tolist()
-            dcmNameScanInfoDict["PixelSpacing"] = [scanInfoDict['grid2Units'], scanInfoDict['grid1Units']]
+            dcmNameScanInfoDict["PixelSpacing"] = [scanInfoDict['grid1Units'], scanInfoDict['grid2Units']]
             dcmNameScanInfoList.append(dcmNameScanInfoDict)
 
         return dcmNameScanInfoList #scanInfoList
@@ -1487,8 +1501,9 @@ def parseScanInfoFields(ds, multiFrameFlg=False) -> (scn_info.ScanInfo, Dataset.
 
         scan_info = populateRealWorldFields(scan_info, ds)
 
-        scan_info.grid1Units = ds.PixelSpacing[1] / 10
-        scan_info.grid2Units = ds.PixelSpacing[0] / 10
+        # DICOM PixelSpacing is [between rows (delta y), between columns (delta x)]
+        scan_info.grid1Units = ds.PixelSpacing[0] / 10
+        scan_info.grid2Units = ds.PixelSpacing[1] / 10
         if isinstance(ds.get('SliceThickness'), (float, int)):
             scan_info.sliceThickness = ds.SliceThickness / 10
         elif isinstance(ds.get('SpacingBetweenSlices'), (float, int)):
@@ -1610,8 +1625,9 @@ def parseScanInfoFields(ds, multiFrameFlg=False) -> (scn_info.ScanInfo, Dataset.
                 elif 'SpacingBetweenSlices' in ds and isinstance(ds.SpacingBetweenSlices, (float, int)):
                     s_info.sliceThickness = ds.SpacingBetweenSlices / 10
 
-            s_info.grid1Units = PixelSpacing[1] / 10
-            s_info.grid2Units = PixelSpacing[0] / 10
+            # DICOM PixelSpacing is [between rows (delta y), between columns (delta x)]
+            s_info.grid1Units = PixelSpacing[0] / 10
+            s_info.grid2Units = PixelSpacing[1] / 10
 
             # PET Units (0054,1001) is absent from Enhanced PET Image (Units is a per-frame
             # concept there); derive the storage units from the Pixel Value Transformation
@@ -1736,8 +1752,8 @@ def parseScanInfoFromDB(scanObj, scanInfoList):
                     setattr(scanObj.scanInfo[indSlc], cerrField, scanInfoList[iFrame][fieldName])
         scanObj.scanInfo[indSlc].imageOrientationPatient = imageOri
         scanObj.scanInfo[indSlc].imagePositionPatient = imagePos
-        scanObj.scanInfo[indSlc].grid1Units = scanInfoList[iFrame]['PixelSpacing'][1]
-        scanObj.scanInfo[indSlc].grid2Units = scanInfoList[iFrame]['PixelSpacing'][0]
+        scanObj.scanInfo[indSlc].grid1Units = scanInfoList[iFrame]['PixelSpacing'][0]
+        scanObj.scanInfo[indSlc].grid2Units = scanInfoList[iFrame]['PixelSpacing'][1]
 
     return 0
 
