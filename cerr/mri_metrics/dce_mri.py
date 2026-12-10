@@ -341,11 +341,19 @@ def resolveTRFA(planC, scanNum, TR=None, FA=None):
         (float, float): ``(TR, FA)`` resolved to seconds and degrees.
     """
     scanInfo = planC.scan[scanNum].scanInfo[0]
+
+    def known(value):
+        # scanInfo holds NaN (or, in older plan containers, nothing) when the tag was absent.
+        if value is None or value == '':
+            return None
+        value = float(value)
+        return None if np.isnan(value) else value
+
     if TR is None:
-        TRms = getattr(scanInfo, 'repetitionTime', None)
-        TR = (float(TRms) / 1000.0) if TRms is not None else None
+        TRms = known(getattr(scanInfo, 'repetitionTime', None))
+        TR = (TRms / 1000.0) if TRms is not None else None
     if FA is None:
-        FA = getattr(scanInfo, 'flipAngle', None)
+        FA = known(getattr(scanInfo, 'flipAngle', None))
     if TR is None or FA is None:
         raise ValueError(
             "resolveTRFA: Conversion to concentration requires repetition time and "

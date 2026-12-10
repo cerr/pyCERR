@@ -145,6 +145,31 @@ class ScanInfo:
         gePETDecayCorrectionDateTime (float): GE scanner private tag for the date and time to which all frames in this Image were decay corrected.
         siemensPETDecayCorrectionDateTime (float): Siemens scanner private tag for the date and time to which all frames in this Image were decay corrected.
         magneticFieldStrength (float): Magnetic field strength (in Tesla) conditionally required for MRI.
+        repetitionTime (float): MR repetition time in ms as per (0018,0080).
+        flipAngle (float): MR flip angle in degrees as per (0018,1314).
+        echoTime (float): MR echo time in ms as per (0018,0081), or the effective echo time (0018,9082) for enhanced MR.
+        inversionTime (float): MR inversion time in ms as per (0018,0082), or the first of (0018,9079) for enhanced MR.
+        echoTrainLength (float): Number of echoes per excitation as per (0018,0091).
+        numberOfAverages (float): Number of averages (excitations) as per (0018,0083).
+        pixelBandwidth (float): Receiver bandwidth per pixel in Hz as per (0018,0095).
+        imagingFrequency (float): Larmor frequency in MHz as per (0018,0084), or (0018,9098) for enhanced MR.
+        parallelReductionFactorInPlane (float): In-plane parallel imaging acceleration as per (0018,9069). Classic
+            MR files usually keep it in vendor-specific tags, which are not read.
+        scanningSequence (str): MR sequence type (e.g. SE, GR, IR, EP) as per (0018,0020); several values joined by
+            a backslash.
+        sequenceVariant (str): MR sequence variant (e.g. SK, SP, MP) as per (0018,0021); several values joined.
+        sequenceName (str): Vendor sequence name as per (0018,0024), or the pulse sequence name (0018,9005) for
+            enhanced MR.
+        mrAcquisitionType (str): 2D or 3D, as per (0018,0023).
+        scanOptions (str): MR scan options (e.g. FS for fat saturation) as per (0018,0022); several values joined.
+        acquisitionMatrix (str): Acquisition matrix as per (0018,1310): frequency rows, frequency columns, phase rows,
+            phase columns, joined by a backslash.
+        receiveCoilName (str): Receive coil name as per (0018,1250).
+        spacingBetweenSlices (float): Spacing between slice centres in mm as per (0018,0088). The gap between slices
+            is spacingBetweenSlices minus the slice thickness.
+        contrastBolusVolume (float): Contrast volume injected in ml as per (0018,1041).
+        contrastBolusStartTime (str): Time of the start of the contrast injection as per (0018,1042).
+        contrastFlowRate (float): Contrast injection rate in ml/s as per (0018,1046); the first value if several.
     """
 
     imageNumber: float = 0.0
@@ -272,6 +297,26 @@ class ScanInfo:
     gePETDecayCorrectionDateTime: float = ''
     siemensPETDecayCorrectionDateTime: float = ''
     magneticFieldStrength: float = np.nan
+    repetitionTime: float = np.nan
+    flipAngle: float = np.nan
+    echoTime: float = np.nan
+    inversionTime: float = np.nan
+    echoTrainLength: float = np.nan
+    numberOfAverages: float = np.nan
+    pixelBandwidth: float = np.nan
+    imagingFrequency: float = np.nan
+    parallelReductionFactorInPlane: float = np.nan
+    scanningSequence: str = ''
+    sequenceVariant: str = ''
+    sequenceName: str = ''
+    mrAcquisitionType: str = ''
+    scanOptions: str = ''
+    acquisitionMatrix: str = ''
+    receiveCoilName: str = ''
+    spacingBetweenSlices: float = np.nan
+    contrastBolusVolume: float = np.nan
+    contrastBolusStartTime: str = ''
+    contrastFlowRate: float = np.nan
 
 
 @dataclass

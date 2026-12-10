@@ -22,6 +22,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   backslash; absent tags leave `''` or NaN. The fields are saved to and loaded
   from H5 files, and `getDcmScanInfo` includes them under their DICOM names
   (unset numbers are left out rather than written as NaN).
+- **MR acquisition settings in `scanInfo`.** The MR protocol details that
+  radiomics reporting (CLEAR item 16) asks for are now kept per slice:
+  `echoTime`, `inversionTime`, `echoTrainLength`, `numberOfAverages`,
+  `pixelBandwidth`, `imagingFrequency`, `parallelReductionFactorInPlane`,
+  `scanningSequence`, `sequenceVariant`, `sequenceName`, `mrAcquisitionType`
+  (2D/3D), `scanOptions` (e.g. FS for fat saturation), `acquisitionMatrix`,
+  `receiveCoilName` and `spacingBetweenSlices` (the slice gap is this minus the
+  slice thickness). `repetitionTime` and `flipAngle` are now declared fields
+  (NaN when absent). Contrast injection details (`contrastBolusVolume`,
+  `contrastBolusStartTime`, `contrastFlowRate`) apply to CT and MR. Enhanced MR
+  reads them from its MR functional groups, including the diffusion b-value.
+  `getDcmScanInfo` also includes `MagneticFieldStrength`.
 
 ### Fixed
 
@@ -30,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   It is now read on import, written on export and included by `getDcmScanInfo`.
 - The `ScanInfo` docstring named `ContrastBolusAgent`; the field is
   `contrastBolusAgent`.
+- **MR import no longer fails on an empty Repetition Time or Flip Angle.**
+  Both tags may be present but empty; pyCERR converted them with `float()` and
+  stopped with a `TypeError`. Empty values now leave NaN, and `resolveTRFA`
+  treats NaN like a missing value.
 
 ## [2.6.0] - 2026-12-09
 
