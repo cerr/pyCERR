@@ -822,7 +822,7 @@ class Scan:
                                'numberRepresentation', 'numberOfDimensions', 'voxelThickness',
                                'headInOut', 'positionInScan', 'patientAttitude', 'frameAcquisitionDuration',
                                'frameReferenceDateTime', 'scanNumber', 'scanID', 'patientBirthDate',
-                               'scaleSlope', 'scaleIntercept', 'siteOfInterest','scanDate', 'patientPosition',
+                               'scaleSlope', 'scaleIntercept', 'siteOfInterest','scanDate',
                                'philipsImageUnits', 'philipsRescaleSlope', 'philipsRescaleIntercept']
         for scanInfoDict in scanInfoList:
             for cerrKey in cerrSpecificKeyList:
@@ -838,6 +838,11 @@ class Scan:
         for scanInfoDict in scanInfoList:
             dcmNameScanInfoDict = dict('')
             for key in scanInfoDict.keys():
+                # Leave out acquisition numbers that the DICOM did not carry (NaN), so that
+                # the dictionaries stay valid JSON for databases.
+                if key in _ACQUISITION_FIELDS and isinstance(scanInfoDict[key], float) \
+                        and np.isnan(scanInfoDict[key]):
+                    continue
                 if key in dcmCerrNameMap:
                     dcmNameScanInfoDict[dcmCerrNameMap[key]] = scanInfoDict[key]
                     if isinstance(dcmNameScanInfoDict[dcmCerrNameMap[key]], np.ndarray):
@@ -1385,7 +1390,129 @@ def populateScanInfoFields(s_info, ds):
             methodStr = deIdMethod.CodeValue + ': ' + deIdMethod.CodeMeaning
             s_info.deidentificationMethodDescription = np.append(s_info.deidentificationMethodDescription, methodStr)
     if ("0018","0010") in ds: s_info.contrastBolusAgent = ds["0018","0010"].value
+    if ("0018","5100") in ds: s_info.patientPosition = _dcmText(ds["0018","5100"].value)
+    s_info = populateAcquisitionFields(s_info, ds)
 
+    return s_info
+
+# Acquisition and reconstruction tags kept in scanInfo: (scanInfo field, DICOM keyword, kind).
+# Classic (single-frame) images carry them at the top level of the dataset.
+_ACQUISITION_TAGS = [
+    ('contrastBolusRoute', 'ContrastBolusRoute', 'text'),
+    ('bodyPartExamined', 'BodyPartExamined', 'text'),
+    ('protocolName', 'ProtocolName', 'text'),
+    ('softwareVersions', 'SoftwareVersions', 'text'),
+    ('dicomImageType', 'ImageType', 'text'),
+    ('convolutionKernel', 'ConvolutionKernel', 'text'),
+    ('filterType', 'FilterType', 'text'),
+    ('kVp', 'KVP', 'number'),
+    ('xRayTubeCurrent', 'XRayTubeCurrent', 'number'),
+    ('exposureTime', 'ExposureTime', 'number'),
+    ('exposure', 'Exposure', 'number'),
+    ('CTDIvol', 'CTDIvol', 'number'),
+    ('spiralPitchFactor', 'SpiralPitchFactor', 'number'),
+    ('singleCollimationWidth', 'SingleCollimationWidth', 'number'),
+    ('totalCollimationWidth', 'TotalCollimationWidth', 'number'),
+    ('reconstructionDiameter', 'ReconstructionDiameter', 'number'),
+    ('dataCollectionDiameter', 'DataCollectionDiameter', 'number'),
+    ('focalSpots', 'FocalSpots', 'text'),
+]
+
+_ACQUISITION_FIELDS = {f for f, _, _ in _ACQUISITION_TAGS}
+
+# Enhanced CT keeps the same information in functional-group macros, per frame or shared:
+# (macro sequence keyword, [(scanInfo field, DICOM keyword, kind), ...]).
+_ENHANCED_CT_TAGS = [
+    ('CTAcquisitionDetailsSequence', [
+        ('dataCollectionDiameter', 'DataCollectionDiameter', 'number'),
+        ('singleCollimationWidth', 'SingleCollimationWidth', 'number'),
+        ('totalCollimationWidth', 'TotalCollimationWidth', 'number'),
+        ('spiralPitchFactor', 'SpiralPitchFactor', 'number')]),
+    ('CTReconstructionSequence', [
+        ('convolutionKernel', 'ConvolutionKernel', 'text'),
+        ('reconstructionDiameter', 'ReconstructionDiameter', 'number')]),
+    ('CTXRayDetailsSequence', [
+        ('kVp', 'KVP', 'number'),
+        ('filterType', 'FilterType', 'text'),
+        ('focalSpots', 'FocalSpots', 'text')]),
+    ('CTExposureSequence', [
+        ('xRayTubeCurrent', 'XRayTubeCurrentInmA', 'number'),
+        ('exposureTime', 'ExposureTimeInms', 'number'),
+        ('exposure', 'ExposureInmAs', 'number'),
+        ('CTDIvol', 'CTDIvol', 'number')]),
+]
+
+
+def _dcmText(value):
+    """Return a DICOM value as text, joining several values with a backslash."""
+    if value is None:
+        return ''
+    if isinstance(value, (list, tuple)) or type(value).__name__ == 'MultiValue':
+        return '\\'.join(str(v) for v in value)
+    return str(value)
+
+
+def _dcmNumber(value):
+    """Return a DICOM numeric value as float, or NaN when it is empty or not a number."""
+    if value is None or value == '':
+        return np.nan
+    if isinstance(value, (list, tuple)) or type(value).__name__ == 'MultiValue':
+        value = value[0] if len(value) else None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return np.nan
+
+
+def _setFromDataset(s_info, ds, tagList):
+    """Copy the tags in tagList that are present and non-empty in ds into s_info."""
+    for field_name, keyword, kind in tagList:
+        if keyword not in ds:
+            continue
+        value = ds[keyword].value
+        if value is None or value == '':
+            continue
+        setattr(s_info, field_name, _dcmText(value) if kind == 'text' else _dcmNumber(value))
+    return s_info
+
+
+def populateAcquisitionFields(s_info, ds):
+    """Fill scanInfo's acquisition and reconstruction fields from top-level DICOM tags.
+
+    Covers the CT settings that radiomics reporting asks for (kernel, kVp, tube current,
+    exposure, CTDIvol, pitch, collimation) and general ones such as body part, protocol name
+    and DICOM Image Type. Several values (e.g. a Siemens kernel stored as I40f\\2) are joined
+    with a backslash. Absent tags leave the defaults ('' or NaN).
+
+    Args:
+        s_info (cerr.dataclasses.scan_info.ScanInfo): scanInfo object of a slice.
+        ds (pydicom.dataset.Dataset): pydicom dataset object.
+
+    Returns:
+        cerr.dataclasses.scan_info.ScanInfo: scanInfo object with acquisition fields populated.
+    """
+    return _setFromDataset(s_info, ds, _ACQUISITION_TAGS)
+
+
+def populateEnhancedCTAcquisitionFields(s_info, perFrameSeq, sharedSeq):
+    """Fill scanInfo's CT acquisition fields from an enhanced CT frame's functional groups.
+
+    Enhanced CT stores kernel, kVp, tube current, exposure, CTDIvol and pitch in the CT
+    Acquisition Details, CT Reconstruction, CT X-Ray Details and CT Exposure macros, either
+    per frame or shared by all frames. Values found there override top-level ones.
+
+    Args:
+        s_info (cerr.dataclasses.scan_info.ScanInfo): scanInfo object of the frame.
+        perFrameSeq (pydicom.dataset.Dataset | None): the frame's PerFrameFunctionalGroupsSequence item.
+        sharedSeq (pydicom.dataset.Dataset | None): SharedFunctionalGroupsSequence item.
+
+    Returns:
+        cerr.dataclasses.scan_info.ScanInfo: scanInfo object with acquisition fields populated.
+    """
+    for macro, tagList in _ENHANCED_CT_TAGS:
+        item = getFunctionalGroupItem(perFrameSeq, sharedSeq, macro)
+        if item is not None:
+            s_info = _setFromDataset(s_info, item, tagList)
     return s_info
 
 def populateRealWorldFields(s_info, perFrameSeq):
@@ -1594,6 +1721,9 @@ def parseScanInfoFields(ds, multiFrameFlg=False) -> (scn_info.ScanInfo, Dataset.
                     if ("0018","9220") in frameContentSeq and \
                             frameContentSeq["0018","9220"].value is not None:
                         s_info.frameAcquisitionDuration = float(frameContentSeq["0018","9220"].value)
+
+                # CT acquisition settings (kernel, kVp, exposure, CTDIvol, pitch) of enhanced CT.
+                s_info = populateEnhancedCTAcquisitionFields(s_info, perFrameSeq, sharedSeq)
             else: # NM scans
                 s_info = populateRealWorldFields(s_info, ds)
                 if 'DetectorInformationSequence' in ds:

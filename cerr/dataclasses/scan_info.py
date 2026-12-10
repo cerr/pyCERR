@@ -119,7 +119,27 @@ class ScanInfo:
         patientIdentityRemoved (str): A text string describing the de-identification method.
         deIdentificationMethod (str): Indicates whether patient identity has been removed.
         deidentificationMethodDescription (np.array): codes that specifies the methods used to de-identify patient data
-        ContrastBolusAgent (str):  Contrast or bolus agent.
+        patientPosition (str): Patient position relative to the equipment as per (0018,5100), e.g. HFS or FFS.
+        contrastBolusAgent (str): Contrast or bolus agent as per (0018,0010).
+        contrastBolusRoute (str): Administration route of the contrast agent as per (0018,1040).
+        bodyPartExamined (str): Body part examined as per (0018,0015).
+        protocolName (str): Acquisition protocol name as per (0018,1030).
+        softwareVersions (str): Scanner software versions as per (0018,1020); several values joined by a backslash.
+        dicomImageType (str): DICOM Image Type as per (0008,0008), e.g. ORIGINAL\\PRIMARY\\AXIAL; several values
+            joined by a backslash. Not to be confused with imageType, which holds the modality (e.g. CT SCAN).
+        convolutionKernel (str): CT reconstruction kernel as per (0018,1210); several values joined by a backslash.
+        filterType (str): CT X-ray filter type as per (0018,1160).
+        kVp (float): Peak X-ray tube voltage in kV as per (0018,0060).
+        xRayTubeCurrent (float): X-ray tube current in mA as per (0018,1151), or (0018,9330) for enhanced CT.
+        exposureTime (float): Exposure time in ms as per (0018,1150), or (0018,9328) for enhanced CT.
+        exposure (float): Exposure in mAs as per (0018,1152), or (0018,9332) for enhanced CT.
+        CTDIvol (float): Volume CT dose index in mGy as per (0018,9345).
+        spiralPitchFactor (float): Table feed per rotation divided by the total collimation width, as per (0018,9311).
+        singleCollimationWidth (float): Width of a single detector row in mm as per (0018,9306).
+        totalCollimationWidth (float): Total collimation width in mm as per (0018,9307).
+        reconstructionDiameter (float): Diameter of the reconstructed region in mm as per (0018,1100).
+        dataCollectionDiameter (float): Diameter of the region over which data were collected in mm as per (0018,0090).
+        focalSpots (str): Nominal focal spot size(s) in mm as per (0018,1190); several values joined by a backslash.
         philipsSUVScaleFactor (float): Philips scanner private tag to convert PET pixel data from counts to Standardized Uptake Value (SUV)
         philipsActivityConcentrationScaleFactor (float): Philips scanner private tag to convert stored pixel values (after applying the Rescale Slope (0028,1053)) into Activity Concentration units (MBq/mL).
         gePETDecayCorrectionDateTime (float): GE scanner private tag for the date and time to which all frames in this Image were decay corrected.
@@ -229,6 +249,24 @@ class ScanInfo:
     deIdentificationMethod: str = ''
     deidentificationMethodDescription: np.array = field(default_factory=get_empty_np_array)
     contrastBolusAgent: str = ''
+    contrastBolusRoute: str = ''
+    bodyPartExamined: str = ''
+    protocolName: str = ''
+    softwareVersions: str = ''
+    dicomImageType: str = ''
+    convolutionKernel: str = ''
+    filterType: str = ''
+    kVp: float = np.nan
+    xRayTubeCurrent: float = np.nan
+    exposureTime: float = np.nan
+    exposure: float = np.nan
+    CTDIvol: float = np.nan
+    spiralPitchFactor: float = np.nan
+    singleCollimationWidth: float = np.nan
+    totalCollimationWidth: float = np.nan
+    reconstructionDiameter: float = np.nan
+    dataCollectionDiameter: float = np.nan
+    focalSpots: str = ''
     philipsSUVScaleFactor: float = ''
     philipsActivityConcentrationScaleFactor: float = ''
     gePETDecayCorrectionDateTime: float = ''

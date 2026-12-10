@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **CT acquisition settings in `scanInfo`.** Each slice's `scanInfo` now keeps
+  the settings radiomics reporting (IBSI, CLEAR) asks for: `convolutionKernel`,
+  `kVp`, `xRayTubeCurrent`, `exposureTime`, `exposure`, `CTDIvol`,
+  `spiralPitchFactor`, `singleCollimationWidth`, `totalCollimationWidth`,
+  `reconstructionDiameter`, `dataCollectionDiameter`, `filterType` and
+  `focalSpots`, plus `bodyPartExamined`, `protocolName`, `softwareVersions`,
+  `contrastBolusRoute` and `dicomImageType` (DICOM Image Type; `imageType` still
+  holds the modality). Values are per slice, since tube current and CTDIvol vary
+  with dose modulation. Enhanced CT reads them from its functional groups.
+  Several values, such as a Siemens kernel `I40f\2`, are joined with a
+  backslash; absent tags leave `''` or NaN. The fields are saved to and loaded
+  from H5 files, and `getDcmScanInfo` includes them under their DICOM names
+  (unset numbers are left out rather than written as NaN).
+
+### Fixed
+
+- **`patientPosition` is read from DICOM.** The field existed but was never
+  filled, so exported CT and MR series had an empty Patient Position (0018,5100).
+  It is now read on import, written on export and included by `getDcmScanInfo`.
+- The `ScanInfo` docstring named `ContrastBolusAgent`; the field is
+  `contrastBolusAgent`.
+
 ## [2.6.0] - 2026-12-09
 
 ### Added
