@@ -575,7 +575,11 @@ def generateRastersegs(strObj, planC):
             maskM = polyFill(rowV, colV, num_rows, num_cols)
             if (ptsM.shape[0] == 1) or \
                 (ptsM.shape[0] == 2 and np.all(np.equal(ptsM[0,:], ptsM[1,:]))):
-                maskM[int(np.round(rowV[0])), int(np.round(colV[0]))] = 1
+                # A point within the outer half pixel of the last row or column rounds
+                # to one past the end of the mask, so clamp the rounded index.
+                row_idx = min(max(int(np.round(rowV[0])), 0), num_rows - 1)
+                col_idx = min(max(int(np.round(colV[0])), 0), num_cols - 1)
+                maskM[row_idx, col_idx] = 1
             mask3M[:,:,seg_num] = maskM
         maskM = np.sum(mask3M,2) == 1
         tempSegM = mask2scan(maskM,seg_opts,slc_num)

@@ -42,6 +42,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   It is now read on import, written on export and included by `getDcmScanInfo`.
 - The `ScanInfo` docstring named `ContrastBolusAgent`; the field is
   `contrastBolusAgent`.
+- **RTSTRUCTs with a point at the edge of the image load.** A one-point
+  contour (such as a planning system's localisation point) lying within the
+  outer half pixel of the last row or column rounded to an index one past the
+  end of the mask, and `generateRastersegs` stopped the whole structure set
+  from loading with an `IndexError`. The rounded index is now clamped to the
+  image, so the point marks the nearest edge voxel.
 - **MR import no longer fails on an empty Repetition Time or Flip Angle.**
   Both tags may be present but empty; pyCERR converted them with `float()` and
   stopped with a `TypeError`. Empty values now leave NaN, and `resolveTRFA`
