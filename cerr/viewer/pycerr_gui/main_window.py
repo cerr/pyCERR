@@ -5393,6 +5393,12 @@ class PyCerrViewer(QtWidgets.QMainWindow):
                        "3D volume rendering needs pyvista "
                        "(pip install pyvista pyvistaqt).")
             return
+        if not gpu_3d_available():
+            _show_info(self, "3D Visualization",
+                       "3D volume rendering needs OpenGL, which Qt's '%s' "
+                       "platform does not provide. Run the viewer on a "
+                       "desktop display." % _qt_platform_name())
+            return
         dlg = Volume3DDialog(self)
         self._toolWindows.append(dlg)
         self._volume3dDialog = dlg        # for auto-refresh on main-GUI changes

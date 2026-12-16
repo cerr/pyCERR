@@ -42,6 +42,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   It is now read on import, written on export and included by `getDcmScanInfo`.
 - The `ScanInfo` docstring named `ContrastBolusAgent`; the field is
   `contrastBolusAgent`.
+- **The desktop viewer no longer prints OpenGL errors on Qt's offscreen
+  platform.** Offscreen Qt (`QT_QPA_PLATFORM=offscreen`, used for headless
+  screenshots with `capture`) has no OpenGL, so creating the pyvista 3D widget
+  printed "QOpenGLWidget is not supported on this platform" (or "Failed to
+  create context"). 3D views now use the matplotlib fallback on the offscreen
+  and minimal platforms, the 3D volume tool says it needs a display, and Qt's
+  harmless "This plugin does not support propagateSizeHints()" message is
+  filtered there. On normal desktops nothing changes.
 - **RTSTRUCTs with a point at the edge of the image load.** A one-point
   contour (such as a planning system's localisation point) lying within the
   outer half pixel of the last row or column rounded to an index one past the

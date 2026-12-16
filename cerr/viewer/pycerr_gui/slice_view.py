@@ -163,12 +163,13 @@ class SliceView(QtWidgets.QWidget):
     def set_projection(self, to3d):
         """Swap between the 2D matplotlib canvas and the 3D display.
         The 3D display is a GPU-accelerated pyvista/VTK widget when
-        available, else a matplotlib Axes3D fallback.
+        available, else a matplotlib Axes3D fallback. The fallback is also used
+        when Qt runs without OpenGL (the offscreen and minimal platforms).
 
         Args:
             to3d (bool): Show the 3D display (True) or the 2D canvas (False).
         """
-        if to3d and HAS_PYVISTA:
+        if to3d and gpu_3d_available():
             if self.vtk_widget is None:
                 self.vtk_widget = _VtkView(self)
                 self.vtk_widget.set_background("black")

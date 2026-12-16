@@ -20,6 +20,7 @@ def _get_app():
     if app is None:
         app = QtWidgets.QApplication(sys.argv)
         _apply_theme_palette(app)
+    install_headless_qt_message_filter()
     app.setWindowIcon(pycerr_icon())
     _APP = app
     return app
@@ -95,8 +96,9 @@ def capture(planC, out_path, target="window", setup=None, size=(1480, 920)):
         capture(planC, "shot.png", target="window", setup=prep)
 
     For headless/batch use, set the Qt platform to offscreen first
-    (``os.environ['QT_QPA_PLATFORM'] = 'offscreen'``) - note the pyvista 3D
-    view needs a real GL context, so 2D targets are most reliable headless.
+    (``os.environ['QT_QPA_PLATFORM'] = 'offscreen'``). Offscreen Qt has no
+    OpenGL, so 3D views are drawn with the matplotlib fallback instead of
+    pyvista, and the 3D volume tool is unavailable.
 
     Args:
         planC (cerr.plan_container.PlanC): Plan to render.

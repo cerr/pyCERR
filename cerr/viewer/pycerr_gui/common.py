@@ -78,6 +78,62 @@ try:
 except Exception:  # noqa: BLE001  (VTK can fail on import, not just missing)
     HAS_PYVISTA = False
 
+# Qt platform plugins that cannot create OpenGL contexts. On these (e.g. headless
+# runs with QT_QPA_PLATFORM=offscreen) the pyvista/VTK widget fails with
+# "QOpenGLWidget is not supported on this platform", so 3D views use the
+# matplotlib fallback instead.
+_NO_OPENGL_PLATFORMS = {"offscreen", "minimal", "vnc"}
+
+
+def _qt_platform_name():
+    """Return the name of Qt's platform plugin (e.g. 'windows', 'xcb', 'offscreen')."""
+    app = QtGui.QGuiApplication.instance()
+    if app is not None:
+        name = app.platformName()
+    else:
+        name = os.environ.get("QT_QPA_PLATFORM", "")
+    return name.split(":")[0].strip().lower()
+
+
+def gpu_3d_available():
+    """Return True when the GPU (pyvista/VTK) 3D view can be used.
+
+    It needs pyvista and pyvistaqt, and a Qt platform that can create OpenGL contexts.
+    The offscreen and minimal platforms cannot, so 3D views fall back to matplotlib there.
+
+    Returns:
+        bool: True if the pyvista/VTK widget can be created.
+    """
+    return HAS_PYVISTA and _qt_platform_name() not in _NO_OPENGL_PLATFORMS
+
+
+# Messages Qt's offscreen and minimal platforms print for every window shown;
+# they mean nothing for pyCERR and are dropped.
+_IGNORED_QT_MESSAGES = ("This plugin does not support propagateSizeHints()",)
+_previousQtMessageHandler = None
+_qtMessageFilterInstalled = False
+
+
+def _qtMessageFilter(mode, context, message):
+    if any(text in message for text in _IGNORED_QT_MESSAGES):
+        return
+    if _previousQtMessageHandler is not None:
+        _previousQtMessageHandler(mode, context, message)
+    else:
+        sys.stderr.write(message + "\n")
+
+
+def install_headless_qt_message_filter():
+    """On Qt platforms without a display (offscreen, minimal), drop Qt's harmless
+    "This plugin does not support propagateSizeHints()" messages. Other messages
+    pass through unchanged. Does nothing on normal desktop platforms.
+    """
+    global _previousQtMessageHandler, _qtMessageFilterInstalled
+    if _qtMessageFilterInstalled or _qt_platform_name() not in _NO_OPENGL_PLATFORMS:
+        return
+    _previousQtMessageHandler = QtCore.qInstallMessageHandler(_qtMessageFilter)
+    _qtMessageFilterInstalled = True
+
 import cerr.plan_container as pc  # noqa: E402
 import cerr.contour.rasterseg as rs  # noqa: E402
 import cerr.dataclasses.scan as scn  # noqa: E402
