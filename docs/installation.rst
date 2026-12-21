@@ -56,9 +56,6 @@ extras for the rest:
    * - ``ants``
      - ``antspyx``
      - Image registration (:doc:`user_guide/registration`)
-   * - ``gpu``
-     - ``cupy-cuda13x`` and the NVIDIA CUDA 13 runtime wheels
-     - GPU acceleration of the urOMT solver (:doc:`user_guide/uromt`)
 
 Combine extras with commas:
 

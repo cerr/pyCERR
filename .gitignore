@@ -56,10 +56,8 @@ training_data/
 # the example scripts listed here are tracked; add new ones with an explicit
 # exception after checking them (python tools/check_phi.py FILE).
 cerr/scripts/*
-!cerr/scripts/bench_uromt_overlay.py
 !cerr/scripts/demo_imrtp_gui.py
 !cerr/scripts/structure_consensus_example.py
-!cerr/scripts/uromt_matlab_compare.py
 
 # Local Claude Code settings (paths, commands and data locations on this machine)
 .claude/settings.local.json

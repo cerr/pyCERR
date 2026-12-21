@@ -256,7 +256,7 @@ minutes. With no ``timeKey`` it tries, in order:
 
 The times must differ between scans. Pass ``timeKey`` to force a field.
 :func:`~cerr.mri_metrics.dce_mri.getScanOrder` returns the scan indices in time
-order; urOMT (:doc:`uromt`) uses it to order its frames.
+order; the `urOMT <https://github.com/cerr/urOMT>`_ package uses it to order its frames.
 
 Choosing the start of uptake for a cohort
 -----------------------------------------

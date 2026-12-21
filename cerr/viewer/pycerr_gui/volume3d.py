@@ -6,7 +6,7 @@ class Volume3DDialog(QtWidgets.QDialog):
     the scan with the dose colorwash overlaid as a second GPU volume, any
     scans ticked in the main viewer's 'Scan overlays' rendered as further
     independent volumes (each with its own opacity slider here), plus
-    structure surfaces and the urOMT overlay in one interactive scene. Scan, dose and structure opacity are set with the
+    structure surfaces and the result overlay in one interactive scene. Scan, dose and structure opacity are set with the
     dialog's own sliders, independent of the main viewer's 2-D settings. A
     'Clip box' shows a cube around the scan volume whose faces can be dragged
     to cut the scene open and look inside. Left-drag rotates (or pans when
@@ -455,7 +455,7 @@ class Volume3DDialog(QtWidgets.QDialog):
                     q.SetOrigin(p.GetOrigin())
                     q.SetNormal(-n[0], -n[1], -n[2])
                     coll.AddItem(q)
-            clipNames = ("scan", "oscan", "struct", "dose", "uromt", "dvf")
+            clipNames = ("scan", "oscan", "struct", "dose", "result", "dvf")
             for name, actor in list(self.plotter.actors.items()):
                 # only cut the data actors; the dotted reference box, the
                 # widget's own handles and other helpers stay visible
@@ -479,8 +479,8 @@ class Volume3DDialog(QtWidgets.QDialog):
         if self.isVisible():
             self._refreshTimer.start()
 
-    def update_uromt(self):
-        """Swap ONLY the urOMT overlay actors, then render.
+    def update_overlays(self):
+        """Swap ONLY the result overlay actors, then render.
 
         The debounced rebuild above is useless for an animation: the pathline
         growth ticks every 40 ms, so each tick restarted the 150 ms timer and
@@ -493,12 +493,12 @@ class Volume3DDialog(QtWidgets.QDialog):
             return
         pl = self.plotter
         try:
-            for nm in UROMT_3D_ACTORS + DVF_3D_ACTORS:
+            for nm in RESULT_3D_ACTORS + DVF_3D_ACTORS:
                 pl.remove_actor(nm, render=False)
-            if getattr(self.viewer, "uromtOverlay", None) is not None:
-                self.viewer._add_uromt_3d_vtk(pl)
+            if getattr(self.viewer, "resultOverlay", None) is not None:
+                self.viewer._add_overlay_3d_vtk(pl)
             if getattr(self.viewer, "dvfOverlay", None) is not None:
-                self.viewer._add_uromt_3d_vtk(
+                self.viewer._add_overlay_3d_vtk(
                     pl, ov=self.viewer.dvfOverlay, prefix="dvf")
                 # re-added actors are new mappers: reapply the clip box, else
                 # the overlay ignores a clip the rest of the scene obeys
@@ -806,12 +806,12 @@ class Volume3DDialog(QtWidgets.QDialog):
                                 name="beams")
         except Exception:  # noqa: BLE001
             pass
-        # ---- urOMT overlay (reuse the embedded-3D builder) -------------------
+        # ---- result overlay (reuse the embedded-3D builder) -------------------
         try:
-            if getattr(v, "uromtOverlay", None) is not None:
-                v._add_uromt_3d_vtk(pl)
+            if getattr(v, "resultOverlay", None) is not None:
+                v._add_overlay_3d_vtk(pl)
             if getattr(v, "dvfOverlay", None) is not None:
-                v._add_uromt_3d_vtk(pl, ov=v.dvfOverlay, prefix="dvf")
+                v._add_overlay_3d_vtk(pl, ov=v.dvfOverlay, prefix="dvf")
         except Exception:  # noqa: BLE001
             pass
         try:
@@ -843,10 +843,3 @@ class Volume3DDialog(QtWidgets.QDialog):
             pl.render()
         except Exception:  # noqa: BLE001
             pass
-
-
-# ---------------------------------------------------------------------------#
-#  Embedded (matplotlib/Qt) urOMT result viewer - renders a stored
-#  planC.urOMT[idx] run (Eulerian maps, velocity / flux vectors, Lagrangian
-#  pathlines) on ROI slices inside the Qt GUI, without launching napari.
-# ---------------------------------------------------------------------------#

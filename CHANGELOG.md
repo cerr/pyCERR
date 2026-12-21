@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **urOMT moved to its own package**, [urOMT](https://github.com/cerr/urOMT),
+  with its history: `cerr.uromt`, `cerr.dataclasses.uromt`, the viewer's urOMT
+  dialog and overlay, the `gpu` extra, the user guide and the demo notebook.
+  Import it as `uromt` instead of `cerr.uromt`; there is no forwarding module. A
+  planC pickled with urOMT results needs `uromt` and the one-line alias in the
+  urOMT README to load. With `uromt` installed, the viewer still has
+  **Tools > urOMT** and `set_uromt_overlay`.
+
+### Added
+
+- **Add-on tools in the desktop viewer.** Installed packages can add a tool
+  through the entry-point group `cerr.viewer_tools`
+  (`cerr.viewer.pycerr_gui.plugins`). The viewer has `add_tool_action`,
+  `add_tool_window`, `set_result_overlay`, `clear_result_overlay` and the signal
+  `sceneCleared` for them.
+- `cerr.viewer.vector_overlay`: the arrow, colourwash and pathline drawing that
+  the deformation-field overlay uses, formerly in `cerr.uromt.viz`.
+
 ## [2.6.1] - 2026-12-16
 
 ### Added

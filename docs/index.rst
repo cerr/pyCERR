@@ -47,8 +47,6 @@ Features
 * Rigid and deformable image registration with ANTs (``cerr.registration``)
 * Resampling, intensity preprocessing and masking (``cerr.utils``)
 * Semi-quantitative DCE-MRI uptake features and maps (``cerr.mri_metrics``)
-* Tracer flow and source maps from longitudinal DCE-MRI by unbalanced regularized
-  optimal mass transport, urOMT (``cerr.uromt``)
 * Helpers for AI model training / inference (``cerr.utils.ai_pipeline``)
 
 **Visualization** — three interchangeable viewers driven by the same ``planC``
@@ -97,7 +95,6 @@ Where to start
    user_guide/roe
    user_guide/imrtp
    user_guide/mri_metrics
-   user_guide/uromt
    user_guide/dcm_export
 
 .. toctree::
@@ -117,7 +114,6 @@ Where to start
    cerr.segmentation
    cerr.ai_models
    cerr.mri_metrics
-   cerr.uromt
    cerr.datasets
    tests
 

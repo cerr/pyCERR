@@ -19,7 +19,6 @@ Subpackages
    cerr.segmentation
    cerr.ai_models
    cerr.utils
-   cerr.uromt
    cerr.viewer
 
 Submodules

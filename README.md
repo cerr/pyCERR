@@ -44,7 +44,7 @@ Radiological Research.
 | **Registration** | Rigid and deformable registration with ANTs, and registration QA · [guide](https://pycerr.readthedocs.io/en/latest/user_guide/registration.html) |
 | **Dosimetry and outcomes** | DVHs and dose metrics, gamma comparison, NTCP and TCP models · [guide](https://pycerr.readthedocs.io/en/latest/user_guide/dvh.html) |
 | **Treatment planning** | Beamlet dose calculation and treatment planning · [guide](https://pycerr.readthedocs.io/en/latest/user_guide/imrtp.html) |
-| **MRI analysis** | DCE-MRI uptake features, and tracer transport by optimal mass transport (urOMT) · [guide](https://pycerr.readthedocs.io/en/latest/user_guide/mri_metrics.html) |
+| **MRI analysis** | DCE-MRI uptake features; tracer transport by optimal mass transport is in the add-on package [urOMT](https://github.com/cerr/urOMT) · [guide](https://pycerr.readthedocs.io/en/latest/user_guide/mri_metrics.html) |
 
 ## Installation
 

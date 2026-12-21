@@ -83,7 +83,7 @@ from cerr.radiomics import ibsi1, texture_utils
 | Beamlet dose (QIB) | `from cerr.imrtp import initIMRTProblem, addGoal, addEquispacedBeams`; `from cerr.imrtp.dosecalc import recalcDose`; `im = initIMRTProblem(planC)`; `addGoal(im, ptvNum, planC).isTarget = 'yes'`; `addEquispacedBeams(im, 5, 0.0, planC)`; `doseNum, dose3M, im = recalcDose(planC, im, structNumsV=[...], sampleRateV=[...])` (dose only inside those structures; unit beamlet weights, so relative) (see `references/user_guide/imrtp.rst`) |
 | Lattice (SFRT) targets and boost | `import cerr.imrtp.lattice as lat`; `planC, vertsXYZ = lat.createLattice(planC, gtvNum, sphereDiameter=10.0, latticeSpacing=20.0)` (mm); `w, doseNum, planC = lat.optimizeLatticeBoost(planC, peakNum, valleyStructNum=valleyNum, gantryAngles=[...])` (needs pyRadPlan 0.9, or `engine='qib'` with portpy) |
 | DCE-MRI uptake features | `from cerr.mri_metrics import dce_mri as dce`; `featS, basePts = dce.calcROImeanUptakeFeatures(planC, roiNum, basePts=k)`; voxel-wise `featList, basePts = dce.calcROIuptakeFeatures(...)`, then `mapDict, planC = dce.createFeatureMaps(featList, roiNum, planC)`; every scan in planC is read as a time point (see `references/user_guide/mri_metrics.rst`) |
-| Tracer transport from DCE-MRI (urOMT) | `from cerr.uromt import runUROMT`; `idx = runUROMT(planC, structNum=roiNum)` (scans on one grid, ordered by time; overrides as keywords, e.g. `useGPU='yes'`); results on `planC.urOMT[idx]` (`.UROMTEulerian`, `.UROMTLagrangian`) (see `references/user_guide/uromt.rst`) |
+| Tracer transport from DCE-MRI (urOMT) | not in pyCERR: the separate `uromt` package (https://github.com/cerr/urOMT), used as `from uromt import runUROMT`; `idx = runUROMT(planC, structNum=roiNum)` |
 | Copy a structure to another scan | `planC = cerrStr.copyToScan(structNum, scanNum, planC)` |
 | Registration (ANTs) | `cerr.registration.register.registerScans(...)`, then `warpScan`, `warpStructures`, `warpDose` (see `references/user_guide/registration.rst`) |
 | DICOM export | `scan_iod.create(scanNum, dirPath, planC)`, `rtstruct_iod.create(structNumV, filePath, planC)`, `rtdose_iod.create(doseNum, filePath, planC)`, `rtplan_iod.create(planNum, filePath, planC)`, `reg_iod.create(deformNum, filePath, planC, movScanNum=...)`, all in `cerr.dcm_export`; optional `seriesOpts={'seriesDescription': ...}` (see `references/user_guide/dcm_export.rst`) |
@@ -171,7 +171,6 @@ v.set_window_preset('Lung'); v.goto_structure(structNum); v.set_dose(0)
 | `references/user_guide/roe.rst` | NTCP/TCP outcome models |
 | `references/user_guide/imrtp.rst` | QIB beamlet dose, the IMRT problem model, RTPLAN import, lattice radiotherapy, pyRadPlan and PortPy bridges |
 | `references/user_guide/mri_metrics.rst` | DCE-MRI semi-quantitative uptake features (RSE or concentration), feature maps, timing |
-| `references/user_guide/uromt.rst` | urOMT tracer transport from longitudinal DCE-MRI: speed, Peclet, flux maps, pathlines |
 | `references/user_guide/dcm_export.rst` | DICOM export of scans, RTSTRUCT, RTDOSE, RTPLAN and REG; series options |
 | `references/user_guide/smoothing.rst`, `structure_consensus.rst`, `segmentation_metrics.rst`, `body_outline.rst` | structure processing and comparison |
 | `references/end_to_end.rst` | one workflow from import to outcome model |

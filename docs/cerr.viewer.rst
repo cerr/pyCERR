@@ -84,7 +84,7 @@ Highlights:
    :undoc-members:
    :show-inheritance:
 
-.. automodule:: cerr.viewer.pycerr_gui.uromt_gui
+.. automodule:: cerr.viewer.pycerr_gui.plugins
    :members:
    :undoc-members:
    :show-inheritance:
@@ -98,6 +98,14 @@ cerr.viewer.pycerr\_nbviewer module
 -----------------------------------
 
 .. automodule:: cerr.viewer.pycerr_nbviewer
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+cerr.viewer.vector\_overlay module
+----------------------------------
+
+.. automodule:: cerr.viewer.vector_overlay
    :members:
    :undoc-members:
    :show-inheritance:

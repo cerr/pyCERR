@@ -197,16 +197,16 @@ def _stubViewer(planC, slices=None):
              for w, o in (("A", VIEW_AXIAL), ("B", VIEW_SAGITTAL),
                           ("C", VIEW_CORONAL))}
     v = types.SimpleNamespace(
-        planC=planC, scanNum=0, dvfOverlay=None, uromtOverlay=None,
+        planC=planC, scanNum=0, dvfOverlay=None, resultOverlay=None,
         xV=xV, yV=yV, zV=zV, views=views,
         slices=(slices or {"A": nS // 2, "B": nC // 2, "C": nR // 2}),
         _dvfGridCache={},
         _DVF_COLOR_LABELS=PyCerrViewer._DVF_COLOR_LABELS,
         _DVF_COLOR_COMPS=PyCerrViewer._DVF_COLOR_COMPS,
-        _refresh_uromt_views=lambda: None,
-        _uromtHeadCeiling=lambda: 0.2)
+        _refresh_overlay_views=lambda: None,
+        overlay_head_ceiling=lambda: 0.2)
     for name in ("set_dvf_overlay", "clear_dvf_overlay", "_dvf_slice_grid",
-                 "_draw_dvf_overlay", "_uromt_3d_geometry"):
+                 "_draw_dvf_overlay", "_overlay_3d_geometry"):
         setattr(v, name, getattr(PyCerrViewer, name).__get__(v))
     return v
 
@@ -345,7 +345,7 @@ def test_3d_geometry_uses_the_overlays_own_axes(planCWithDvf, deformNum):
     ``ov['axes']`` - reading the scan axes would misplace every arrow."""
     v = _stubViewer(planCWithDvf)
     ov = v.set_dvf_overlay(deformNum, resolution=[0.5] * 3)
-    geom = v._uromt_3d_geometry(ov=ov)
+    geom = v._overlay_3d_geometry(ov=ov)
     assert geom is not None and "vectors" in geom
     pts = geom["vectors"]["points"]
     xg, yg, zg = ov["axes"]

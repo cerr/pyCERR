@@ -1,19 +1,21 @@
-"""urOMT result visualization helpers.
+"""Drawing of vector, scalar-map and pathline overlays on scan slices and in 3-D.
 
-Map the per-interval urOMT velocity field (defined on the ROI bounding-box grid
-in pyCERR virtual coordinates) into the napari ``vectors_dict`` consumed by
-:func:`cerr.viewer.pycerr_napari.showNapari`, so the recovered fluid transport
-can be overlaid on the scans/ROI as a 3-D vector field.
+Shared by the desktop viewer's deformation-vector overlay
+(``PyCerrViewer.set_dvf_overlay``) and by its result overlay
+(``PyCerrViewer.set_result_overlay``), which add-on packages such as urOMT
+(https://github.com/cerr/urOMT) use to show their results.
 
-The vector array follows the pyCERR/DVF convention (see
-``register.getDvfVectors``)::
+An overlay is a dict ``ov`` holding one of
 
-    vectors[i, 0, :] = [rStart, cStart, sStart]    # scan voxel (row,col,slice)
-    vectors[i, 1, :] = [dy, dx, dz]                # cm, virtual coords
+* ``map3``: a scalar map on the full scan grid (colourwash),
+* ``comps``: three vector components (row, col, slice) on a grid (arrows),
+* ``segs``: ``(paths, values)``, paths being (steps, 3) arrays in scan voxels,
 
-where (dy, dx, dz) are the velocity components along (row, col, slice). The
-array building has no napari/Qt dependency (testable headlessly); only
-:func:`showVelocity` imports the viewer.
+plus the display settings read below (``vrange``, ``label``, ``subsample``,
+``lengthScale``, ``lineWidth``, ``colorMap3``, ``headMaxData``, ...).
+
+No Qt, pyvista or napari dependency: :func:`drawOverlay` needs matplotlib axes
+and :func:`overlayTo3D` returns plain arrays, so both can be tested headless.
 """
 
 import numpy as np
@@ -160,7 +162,7 @@ def _pathHeadPolys(tips, dirs, sizes, aspect=_HEAD_ASPECT):
 
     Drawn as polygons rather than a matplotlib quiver head because quiver head
     dimensions are GLOBAL to the collection and fixed in axes units - on real
-    urOMT data (paths ~1 voxel in a 60-voxel view, head ~2.6 voxels) one head
+    transport data (paths ~1 voxel in a 60-voxel view, head ~2.6 voxels) one head
     covered its whole path, so the display showed arrowheads and no paths.
     Sizing each head off ITS path's length is the only way to keep both
     visible, and it needs one triangle per path.
@@ -181,7 +183,7 @@ def _pathHeadPolys(tips, dirs, sizes, aspect=_HEAD_ASPECT):
 
 
 # Largest a pathline's head may be, as a fraction of that path's visible
-# EXTENT (bounding-box diagonal). Real urOMT paths span ~1 voxel while a fixed
+# EXTENT (bounding-box diagonal). Real transport paths span ~1 voxel while a fixed
 # head is ~2.6 voxels at line width 2, so an unbounded head covered its whole
 # path and the display showed arrowheads with no paths. Extent rather than arc
 # length: a tight squiggle can travel ten voxels inside a two-voxel box.
@@ -285,399 +287,38 @@ def _arrowStyle(lw, lengthScale=1.0):
 # longer than the path itself.
 
 
-def velocityVectors(result, interval=0, step=None, subsample=2,
-                    speedPctile=60.0, lengthScale=1.0, maxVectors=20000):
-    """Build a napari ``vectors_dict`` for one urOMT interval's velocity field.
+def pathSpeedStats(streams):
+    """Per-path mean / median / max of a per-vertex quantity.
+
+    ``runGLAD`` integrates every seed over the same time steps, so the arrays
+    are equal length and the whole thing is one vectorized reduction. Doing it
+    per path in Python costs ~1.5 s for a 66k-path ROI - enough to make the
+    cheap-to-draw flat colouring slower overall than the per-vertex gradient it
+    was meant to beat.
 
     Args:
-        result (dict): output of :func:`cerr.uromt.solver.solveUROMT`.
-        interval (int): which time interval's velocity to show.
-        step (int): inner sub-step index (0..nt-1); ``None`` -> time-mean.
-        subsample (int): keep every ``subsample``-th voxel per axis (thinning).
-        speedPctile (float): drop vectors below this percentile of ``|velocity|``
-            (over the ROI), reducing clutter. 0 keeps all.
-        lengthScale (float): multiply velocity (mm/time) to set arrow length.
-        maxVectors (int): hard cap; if exceeded, thin further by ``|velocity|``.
+        streams (np.ndarray or list): (M, nVert) array, or a list of per-path arrays.
 
     Returns:
-        dict: ``{'vectors': (m,2,3) ndarray, 'features': {...},
-        'scanNum': int}`` ready for ``showNapari(..., vectors_dict=...)``.
+        dict: ``{'mean', 'median', 'max'}`` arrays, one value per path.
     """
-    u = result["u"][interval]                       # (3, N, nt)
-    n = [int(v) for v in result["n"]]
-    N = int(np.prod(n))
-    rs_, _, cs_, _, ss_, _ = result["bbox"]
-    sf = float(result.get("sizeFactor", 1.0)) if result.get("doResize", 0) else 1.0
-
-    if step is None:
-        comp = u.mean(axis=2)                        # (3, N) time-mean velocity
-    else:
-        comp = u[:, :, int(step)]
-    u0 = comp[0].reshape(n, order="F")               # row (y) velocity
-    u1 = comp[1].reshape(n, order="F")               # col (x) velocity
-    u2 = comp[2].reshape(n, order="F")               # slice (z) velocity
-
-    mask = np.asarray(result["mask"]) > 0
-    i1, i2, i3 = np.meshgrid(np.arange(n[0]), np.arange(n[1]), np.arange(n[2]),
-                             indexing="ij")
-    keep = mask.copy()
-    sub = np.zeros(n, dtype=bool)
-    s = max(1, int(subsample))
-    sub[::s, ::s, ::s] = True
-    keep &= sub
-
-    speed = np.sqrt(u0 ** 2 + u1 ** 2 + u2 ** 2)
-    if speedPctile and speedPctile > 0:
-        roiSpeed = speed[mask]
-        thr = np.percentile(roiSpeed, speedPctile) if roiSpeed.size else 0.0
-        keep &= speed >= thr
-
-    idx = np.where(keep)
-    nKeep = idx[0].size
-    if nKeep == 0:
-        return dict(vectors=np.zeros((0, 2, 3)), features={}, scanNum=0)
-    if nKeep > maxVectors:                           # keep the fastest
-        order = np.argsort(-speed[idx])[:maxVectors]
-        idx = tuple(a[order] for a in idx)
-
-    ri, ci, si = idx
-    # ROI-local indices -> full scan voxel coordinates (account for resize)
-    rStart = rs_ + ri / sf
-    cStart = cs_ + ci / sf
-    sStart = ss_ + si / sf
-    dy = lengthScale * u0[idx]
-    dx = lengthScale * u1[idx]
-    dz = lengthScale * u2[idx]
-
-    m = ri.size
-    vectors = np.zeros((m, 2, 3))
-    vectors[:, 0, 0] = rStart
-    vectors[:, 0, 1] = cStart
-    vectors[:, 0, 2] = sStart
-    vectors[:, 1, 0] = dy
-    vectors[:, 1, 1] = dx
-    vectors[:, 1, 2] = dz
-
-    spd = speed[idx]
-    features = {"speed (mm/t)": spd,
-                "|dy| row": np.abs(u0[idx]),
-                "|dx| col": np.abs(u1[idx]),
-                "|dz| slice": np.abs(u2[idx])}
-
-    scanNum = 0
-    fsn = result.get("frameScanNums")
-    if fsn:                                           # the interval start frame
-        scanNum = int(fsn[min(interval, len(fsn) - 1)])
-    return dict(vectors=vectors, features=features, scanNum=scanNum)
-
-
-def showVelocity(planC, result, structNum=None, interval=0, step=None,
-                 subsample=2, speedPctile=60.0, lengthScale=1.0,
-                 displayMode="3d"):
-    """Overlay an urOMT velocity field on the scans/ROI in napari.
-
-    Displays the interval's start-frame scan (and the ROI structure, if given)
-    with the velocity vectors. Returns the napari viewer.
-
-    Args:
-        planC (cerr.plan_container.PlanC): Plan container.
-        result (dict): solveUROMT output.
-        structNum (int or None): ROI structure to show.
-        interval (int): Time interval (default 0).
-        step (int or None): Sub-step within the interval; None uses the time mean.
-        subsample (int): Keep every N-th voxel (default 2).
-        speedPctile (float): Show only vectors above this speed percentile (default 60).
-        lengthScale (float): Arrow length multiplier (default 1).
-        displayMode (str): napari display mode, '2d' or '3d' (default '3d').
-
-    Returns:
-        napari.Viewer: The viewer.
-    """
-    from cerr.viewer.pycerr_napari import showNapari        # lazy (Qt/GL)
-    vd = velocityVectors(result, interval=interval, step=step,
-                         subsample=subsample, speedPctile=speedPctile,
-                         lengthScale=lengthScale)
-    scanNum = vd.get("scanNum", 0)
-    structNums = [] if structNum is None else [structNum]
-    out = showNapari(planC, scan_nums=scanNum, struct_nums=structNums,
-                     dose_nums=[], vectors_dict=vd, displayMode=displayMode)
-    return out[0] if isinstance(out, tuple) else out
-
-
-# --------------------------------------------------------------------------- #
-#  Part 5 visualizations: Eulerian maps/flux + Lagrangian pathlines
-# --------------------------------------------------------------------------- #
-def _scanNumOf(meta, index=0):
-    fsn = meta.get("frameScanNums")
-    if fsn:
-        return int(fsn[min(index, len(fsn) - 1)])
-    return 0
-
-
-def fieldVectors(field3N, n, bbox, mask=None, scanNum=0, subsample=2,
-                 magPctile=60.0, lengthScale=1.0, sizeFactor=1.0, doResize=0,
-                 featureName="magnitude", maxVectors=20000):
-    """Generic ROI-grid (3,N) vector field -> napari ``vectors_dict`` (scan
-    voxel coords). Used for the Eulerian flux field; mirrors
-    :func:`velocityVectors`.
-
-    Args:
-        field3N (np.ndarray): (3, N) vector field on the ROI grid.
-        n (list[int]): ROI grid size.
-        bbox (tuple): ROI bounding box (rStart, rEnd, cStart, cEnd, sStart, sEnd) in scan
-            voxels.
-        mask (np.ndarray or None): ROI mask on the ROI grid; None keeps every voxel.
-        scanNum (int): Scan the vectors belong to (default 0).
-        subsample (int): Keep every N-th voxel (default 2).
-        magPctile (float): Show only vectors above this magnitude percentile (default 60).
-        lengthScale (float): Arrow length multiplier (default 1).
-        sizeFactor (float): Resize factor used by the run (default 1).
-        doResize (int): Whether the run was computed at reduced resolution (default 0).
-        featureName (str): Name of the per-vector feature (default 'magnitude').
-        maxVectors (int): Maximum number of vectors (default 20000).
-
-    Returns:
-        dict: napari ``vectors_dict`` (vectors and features in scan voxel coordinates).
-    """
-    n = [int(v) for v in n]
-    rs_, _, cs_, _, ss_, _ = bbox
-    sf = float(sizeFactor) if doResize else 1.0
-    f0 = field3N[0].reshape(n, order="F")
-    f1 = field3N[1].reshape(n, order="F")
-    f2 = field3N[2].reshape(n, order="F")
-    keep = (np.asarray(mask) > 0) if mask is not None else np.ones(n, bool)
-    sub = np.zeros(n, dtype=bool)
-    st = max(1, int(subsample))
-    sub[::st, ::st, ::st] = True
-    keep = keep & sub
-    mag = np.sqrt(f0 ** 2 + f1 ** 2 + f2 ** 2)
-    if magPctile and magPctile > 0:
-        roi = mag[(np.asarray(mask) > 0)] if mask is not None else mag.ravel()
-        thr = np.percentile(roi, magPctile) if roi.size else 0.0
-        keep &= mag >= thr
-    idx = np.where(keep)
-    if idx[0].size == 0:
-        return dict(vectors=np.zeros((0, 2, 3)), features={}, scanNum=scanNum)
-    if idx[0].size > maxVectors:
-        order = np.argsort(-mag[idx])[:maxVectors]
-        idx = tuple(a[order] for a in idx)
-    ri, ci, si = idx
-    m = ri.size
-    vectors = np.zeros((m, 2, 3))
-    vectors[:, 0, 0] = rs_ + ri / sf
-    vectors[:, 0, 1] = cs_ + ci / sf
-    vectors[:, 0, 2] = ss_ + si / sf
-    vectors[:, 1, 0] = lengthScale * f0[idx]
-    vectors[:, 1, 1] = lengthScale * f1[idx]
-    vectors[:, 1, 2] = lengthScale * f2[idx]
-    features = {featureName: mag[idx]}
-    return dict(vectors=vectors, features=features, scanNum=int(scanNum))
-
-
-def eulerianFluxVectors(Eul, subsample=2, magPctile=60.0, lengthScale=1.0):
-    """napari ``vectors_dict`` for the Eulerian mean-flux field (Part 5).
-
-    Args:
-        Eul (dict): runEULA output.
-        subsample (int): Keep every N-th voxel (default 2).
-        magPctile (float): Magnitude percentile threshold (default 60).
-        lengthScale (float): Arrow length multiplier (default 1).
-
-    Returns:
-        dict: napari ``vectors_dict`` of the mean flux.
-    """
-    return fieldVectors(Eul["flux"], Eul["n"], Eul["bbox"], mask=Eul["mask"],
-                        scanNum=_scanNumOf(Eul), subsample=subsample,
-                        magPctile=magPctile, lengthScale=lengthScale,
-                        featureName="flux")
-
-
-def eulerianMapToScan(Eul, field="speed", scanShape=None, planC=None,
-                      scanNum=None):
-    """Embed an Eulerian ROI-grid map (``speed``/``rate``/``peclet``) back into
-    a full scan-sized array for overlay. Returns the full-grid float array.
-
-    When the run was computed at reduced resolution (``do_resize``), the ROI map
-    is smaller than its bounding box, so it is zoomed back up to the bbox extent
-    (mirrors :func:`fieldToScan`) before insertion - otherwise the assignment
-    broadcasts a half-size array into the full-size bbox slice and raises.
-
-    Args:
-        Eul (dict): runEULA output.
-        field (str): 'speed' (default), 'rate', 'peclet' or 'fluxmag'.
-        scanShape (tuple or None): Shape of the scan array; taken from planC when None.
-        planC (cerr.plan_container.PlanC or None): Plan container (for the scan shape).
-        scanNum (int or None): Scan index; default the run's scan.
-
-    Returns:
-        np.ndarray: Scan-sized float array, zero outside the ROI bounding box.
-    """
-    from scipy.ndimage import zoom
-    # Any quantity is embeddable, not just the three original maps: the key is
-    # "<field>3" unless the field has a legacy alias.
-    key = {"speed": "speed3", "rate": "rate3", "peclet": "peclet3",
-           "fluxmag": "fluxmag3"}.get(field, "%s3" % field)
-    if key not in Eul:
-        raise KeyError("no map '%s' in this Eulerian result" % key)
-    roiMap = np.asarray(Eul[key])
-    rs_, re_, cs_, ce_, ss_, se_ = Eul["bbox"]
-    if scanShape is None:
-        if planC is not None:
-            sn = _scanNumOf(Eul) if scanNum is None else scanNum
-            scanShape = tuple(int(v) for v in
-                              planC.scan[sn].getScanArray().shape)
-        else:
-            raise ValueError("provide scanShape or planC to size the full grid")
-    target = (re_ - rs_, ce_ - cs_, se_ - ss_)
-    if roiMap.shape != target:                        # resized run -> zoom to bbox
-        roiMap = zoom(roiMap, [t / s for t, s in zip(target, roiMap.shape)],
-                      order=1)
-    full = np.zeros(scanShape, dtype=float)
-    full[rs_:re_, cs_:ce_, ss_:se_] = roiMap
-    return full
-
-
-def pathlineTracks(Lag, colorBy="speed", maxTracks=2000, minVertices=3):
-    """Build a napari Tracks-layer array from Lagrangian pathlines (Part 5).
-
-    Returns ``(data, properties)`` where ``data`` is (K, 5) columns
-    ``[track_id, t, row, col, slice]`` in scan voxel coords and ``properties``
-    holds a per-vertex feature (``speed`` or ``peclet``) for colouring.
-
-    Args:
-        Lag (dict): runGLAD output.
-        colorBy (str): 'speed' (default) or 'peclet'.
-        maxTracks (int): Maximum number of pathlines (default 2000).
-        minVertices (int): Drop paths with fewer vertices (default 3).
-
-    Returns:
-        tuple: ``(data, properties)`` for a napari Tracks layer.
-    """
-    rs_, _, cs_, _, ss_, _ = Lag["bbox"]
-    feat = {"speed": Lag["sstream"], "peclet": Lag["pestream"]}[colorBy]
-    SL = Lag["SL"]
-    idx = range(len(SL))
-    if len(SL) > maxTracks:
-        idx = np.linspace(0, len(SL) - 1, maxTracks).astype(int)
-    rows = []
-    vals = []
-    tid = 0
-    for i in idx:
-        pl = np.asarray(SL[i])
-        if pl.shape[0] < minVertices:
-            continue
-        fv = np.asarray(feat[i])
-        # feat has one value per advanced vertex (path has start + those)
-        fvFull = np.concatenate([fv[:1], fv]) if fv.size == pl.shape[0] - 1 \
-            else fv
-        fvFull = np.resize(fvFull, pl.shape[0])
-        for t in range(pl.shape[0]):
-            rows.append([tid, t, pl[t, 0] + rs_, pl[t, 1] + cs_,
-                         pl[t, 2] + ss_])
-            vals.append(fvFull[t])
-        tid += 1
-    data = np.asarray(rows, dtype=float) if rows else np.zeros((0, 5))
-    return data, {colorBy: np.asarray(vals)}
-
-
-def _scanAffine(out):
-    """Recover the displayed scan layer's affine matrix from a showNapari
-    return so overlays (maps, tracks) align with the affine-placed scan."""
-    try:
-        scanLayers = out[1] if isinstance(out, tuple) and len(out) > 1 else []
-        if scanLayers:
-            return scanLayers[0].affine.affine_matrix
-    except Exception:  # noqa: BLE001
-        pass
-    return None
-
-
-def fieldToScan(field3N, n, bbox, scanShape, sizeFactor=1.0, doResize=0):
-    """Embed an ROI-grid (3,N) vector field into three full scan-grid arrays,
-    one per component (axis 0=row/y, 1=col/x, 2=slice/z), for overlaying on the
-    main viewer. Zero outside the ROI bbox; resized ROIs are zoomed to fit.
-
-    Args:
-        field3N (np.ndarray): (3, N) vector field on the ROI grid.
-        n (list[int]): ROI grid size.
-        bbox (tuple): ROI bounding box in scan voxels.
-        scanShape (tuple): Shape of the scan array.
-        sizeFactor (float): Resize factor used by the run (default 1).
-        doResize (int): Whether the run was computed at reduced resolution (default 0).
-
-    Returns:
-        list[np.ndarray]: Three scan-sized arrays (row, col, slice components).
-    """
-    from scipy.ndimage import zoom
-    n = [int(v) for v in n]
-    rs_, re_, cs_, ce_, ss_, se_ = bbox
-    target = (re_ - rs_, ce_ - cs_, se_ - ss_)
-    comps = []
-    for c in range(3):
-        roi = np.asarray(field3N[c]).reshape(n, order="F")
-        if roi.shape != target:
-            roi = zoom(roi, [t / s for t, s in zip(target, roi.shape)], order=1)
-        full = np.zeros(scanShape, dtype=float)
-        full[rs_:re_, cs_:ce_, ss_:se_] = roi
-        comps.append(full)
-    return comps                                      # [fy(row), fx(col), fz(slc)]
-
-
-def pathlinesToScanVox(Lag, sizeFactor=1.0, doResize=0, perVertex=False):
-    """Map ROI-voxel pathlines to full scan voxel coordinates (row,col,slice).
-
-    Returns ``(segs, vals)`` where ``segs`` is a list of (steps,3) arrays and
-    ``vals`` the per-pathline **mean** speed. With ``perVertex=True`` a third
-    element is returned: a list of (steps,) arrays giving the speed sampled at
-    every vertex, so a path can be coloured *along its length* rather than
-    flat-shaded by its mean. ``runGLAD`` records one speed per integration
-    sub-step and one extra position (the seed), so the per-vertex array is
-    padded at the head to match the vertex count.
-
-    Args:
-        Lag (dict): runGLAD output.
-        sizeFactor (float): Resize factor used by the run (default 1).
-        doResize (int): Whether the run was computed at reduced resolution (default 0).
-        perVertex (bool): Also return per-vertex speeds (default False).
-
-    Returns:
-        tuple: ``(segs, vals)``, or ``(segs, vals, perVertexVals)`` with perVertex.
-    """
-    rs_, _, cs_, _, ss_, _ = Lag["bbox"]
-    off = np.array([rs_, cs_, ss_], dtype=float)
-    sf = float(sizeFactor) if doResize else 1.0
-    SL, ss = Lag["SL"], Lag["sstream"]
-    # Paths share a vertex count (runGLAD integrates every seed over the same
-    # steps), so map the whole set in one shot rather than per path.
-    if SL and all(np.asarray(p).shape == np.asarray(SL[0]).shape for p in SL):
-        arr = np.asarray(SL, dtype=float) / sf + off      # (M, nVert, 3)
-        segs = list(arr)
-        sp = np.asarray(ss, dtype=float)
-        vals = sp.mean(1) if sp.size else np.zeros(len(SL))
-        if perVertex:
-            nV = arr.shape[1]
-            spds = list(sp if sp.shape[1] == nV
-                        else np.asarray([_alignSpeedToVertices(s, nV)
-                                         for s in sp]))
-            return segs, vals, spds
-        return segs, vals
-    segs, vals, spds = [], [], []
-    for pl, sp in zip(SL, ss):
-        pl = np.asarray(pl, dtype=float) / sf + off
-        segs.append(pl)
-        sp = np.asarray(sp, dtype=float)
-        vals.append(float(sp.mean()) if sp.size else 0.0)
-        if perVertex:
-            spds.append(_alignSpeedToVertices(sp, pl.shape[0]))
-    if perVertex:
-        return segs, np.asarray(vals), spds
-    return segs, np.asarray(vals)
-
-
-# Re-exported from analyze, where runGLAD computes these once per run.
-from cerr.uromt.analyze import (pathSpeedStats,  # noqa: E402,F401
-                                alignSpeedToVertices as
-                                _alignSpeedToVertices)
+    if isinstance(streams, np.ndarray) and streams.ndim == 2:
+        if not streams.size:
+            z = np.zeros(streams.shape[0])
+            return {"mean": z, "median": z.copy(), "max": z.copy()}
+        return {"mean": streams.mean(1), "median": np.median(streams, 1),
+                "max": streams.max(1)}
+    if not len(streams):
+        z = np.zeros(0)
+        return {"mean": z, "median": z.copy(), "max": z.copy()}
+    n0 = len(streams[0])
+    if all(len(s) == n0 for s in streams):
+        arr = np.asarray(streams, dtype=float)           # (M, nVert)
+        return {"mean": arr.mean(1), "median": np.median(arr, 1),
+                "max": arr.max(1)}
+    return {k: np.array([f(s) if len(s) else 0.0 for s in streams])
+            for k, f in (("mean", np.mean), ("median", np.median),
+                         ("max", np.max))}
 
 
 def scalePathline(pts, scale):
@@ -736,8 +377,8 @@ def growPathline(pts, vals, frac):
 
 def overlayTo3D(ov, xV, yV, zV, maxArrows=None, maxPaths=None,
                 lengthScale=1.0):
-    """Build 3-D urOMT overlay geometry from a cached overlay ``ov`` (the dict
-    produced by ``PyCerrViewer.set_uromt_overlay``) and the scan's physical
+    """Build 3-D overlay geometry from a cached overlay ``ov`` (the dict
+    produced by ``PyCerrViewer.set_result_overlay``) and the scan's physical
     coordinate axes ``xV`` (col), ``yV`` (row), ``zV`` (slice).
 
     ``lengthScale`` multiplies both the arrow length and the pathline extent
@@ -774,7 +415,7 @@ def overlayTo3D(ov, xV, yV, zV, maxArrows=None, maxPaths=None,
     headless-testable; the GUI 3-D renderers only consume the result.
 
     Args:
-        ov (dict or None): Cached overlay from PyCerrViewer.set_uromt_overlay.
+        ov (dict or None): Cached overlay from PyCerrViewer.set_result_overlay.
         xV (np.ndarray): Scan x (column) coordinates, cm.
         yV (np.ndarray): Scan y (row) coordinates, cm.
         zV (np.ndarray): Scan z (slice) coordinates, cm.
@@ -903,7 +544,7 @@ def overlayTo3D(ov, xV, yV, zV, maxArrows=None, maxPaths=None,
 
 
 def _overlayColorbar(ax, cmap, lo, hi, label, alpha=0.95):
-    """Draw a compact colorbar legend for a urOMT overlay in the corner of the
+    """Draw a compact colorbar legend for an overlay in the corner of the
     slice axes ``ax``, in axes-fraction coordinates so it survives the viewer's
     per-frame artist clearing (it uses only patches + texts, not a child axes,
     and never touches the axes aspect). Shows the metric name and its ``lo``..
@@ -931,10 +572,10 @@ def _overlayColorbar(ax, cmap, lo, hi, label, alpha=0.95):
             fontsize=7, ha="left", va="bottom", zorder=11, clip_on=False)
 
 
-def drawUROMTOverlay(ax, ov, k, hV, vV, extent, slicer, hAxis, vAxis,
+def drawOverlay(ax, ov, k, hV, vV, extent, slicer, hAxis, vAxis,
                      thruAxis, scanShape, alpha=0.6, subsample=None,
                      cmap="turbo", colorbar=True):
-    """Draw a urOMT overlay (precomputed in ``ov``) onto an existing viewer
+    """Draw an overlay (precomputed in ``ov``) onto an existing viewer
     slice ``ax`` for one orientation. Pure matplotlib (headless-testable).
 
     ``ov`` holds the cached full scan-grid data for the chosen view:
@@ -949,7 +590,7 @@ def drawUROMTOverlay(ax, ov, k, hV, vV, extent, slicer, hAxis, vAxis,
 
     Args:
         ax (matplotlib.axes.Axes): The slice axes to draw on.
-        ov (dict): Cached overlay from PyCerrViewer.set_uromt_overlay.
+        ov (dict): Cached overlay from PyCerrViewer.set_result_overlay.
         k (int): Slice index.
         hV (np.ndarray): Horizontal coordinates of the slice.
         vV (np.ndarray): Vertical coordinates of the slice.
@@ -971,7 +612,7 @@ def drawUROMTOverlay(ax, ov, k, hV, vV, extent, slicer, hAxis, vAxis,
     signed = (view == "rate" or bool(ov.get("diverging")))
     cmName = "bwr" if signed else cmap
     lo, hi = ov.get("vrange", (None, None))
-    label = ov.get("label", view or "urOMT")
+    label = ov.get("label", view or "")
     sub = int(ov.get("subsample", subsample or 1) or 1)
     lineW = float(ov.get("lineWidth", 1.0))
     drewSomething = False
@@ -1003,7 +644,7 @@ def drawUROMTOverlay(ax, ov, k, hV, vV, extent, slicer, hAxis, vAxis,
         lenScale = max(float(ov.get("lengthScale", 1.0)), 1e-6)
         scale = gmax / (_VECTOR_FOV_FRAC * (spanH or 1.0) * lenScale)
         # `trueScale` draws the vectors 1:1 in data units instead of scaling the
-        # longest one to a fixed fraction of the field of view. A urOMT velocity
+        # longest one to a fixed fraction of the field of view. A transport velocity
         # has no meaningful length on a centimetre axis, but a DEFORMATION does -
         # an arrow that is 3 mm long because the voxel moved 3 mm is the whole
         # point of a DVF display, and it stays comparable between scans.
@@ -1032,7 +673,7 @@ def drawUROMTOverlay(ax, ov, k, hV, vV, extent, slicer, hAxis, vAxis,
             hT, vT = Hs[drawn], Vs[drawn]
             mT = Ms[drawn]
             # Clip arrow LENGTH at the global max (p99): a few near-boundary
-            # voxels can have non-physical huge velocity (the urOMT velocity
+            # voxels can have non-physical huge velocity (the velocity
             # degeneracy), which would otherwise shoot arrows off the grid.
             clip = np.minimum(1.0, gmax / (mT + 1e-12))
             uT = Us[drawn] * clip
@@ -1203,281 +844,3 @@ def drawUROMTOverlay(ax, ov, k, hV, vV, extent, slicer, hAxis, vAxis,
 
     if colorbar and drewSomething and hi is not None:
         _overlayColorbar(ax, cmName, lo, hi, label)
-
-
-def drawUROMTSlice(fig, result, Eul=None, Lag=None, view="speed", axis=2,
-                   sliceIdx=None, bg=None, cmap="turbo", subsample=None,
-                   interval=0):
-    """Draw one urOMT result view on a matplotlib Figure (for the embedded Qt
-    viewer; no napari/Qt dependency here so it is headless-testable).
-
-    Args:
-        fig: a matplotlib Figure (cleared and redrawn).
-        result (dict): solveUROMT output.
-        Eul (dict): runEULA output (needed for speed/rate/peclet/flux views).
-        Lag (dict): runGLAD output (needed for the pathlines view).
-        view (str): 'speed' | 'rate' | 'peclet' | 'velocity' | 'flux' | 'pathlines'.
-        axis (int): ROI slice axis (0=row,1=col,2=slice); the other two are in-plane.
-        sliceIdx (int): slice index along ``axis`` (default: middle).
-        bg (np.ndarray): grayscale background on the ROI grid (e.g. mean concentration).
-        cmap (str): colormap for the overlay.
-        subsample (int): vector thinning (default scales with grid size).
-        interval (int): Time interval whose maps are shown (default 0).
-
-    Returns:
-        matplotlib.axes.Axes: the populated axes.
-    """
-    from matplotlib.collections import LineCollection      # lazy (matplotlib)
-
-    n = [int(v) for v in result["n"]]
-    if sliceIdx is None:
-        sliceIdx = n[axis] // 2
-    sliceIdx = int(np.clip(sliceIdx, 0, n[axis] - 1))
-    ydim, xdim = [i for i in (0, 1, 2) if i != axis]
-
-    fig.clear()
-    ax = fig.add_subplot(111)
-    ax.set_facecolor("black")
-    ax.set_xticks([])
-    ax.set_yticks([])
-
-    def slc(arr3):
-        return np.take(np.asarray(arr3), sliceIdx, axis=axis)
-
-    if bg is not None:
-        ax.imshow(slc(bg), cmap="gray", origin="upper", interpolation="nearest")
-
-    title = "%s  (axis %d, slice %d/%d)" % (view, axis, sliceIdx, n[axis] - 1)
-
-    if view in ("speed", "rate", "peclet"):
-        key = {"speed": "speed3", "rate": "rate3", "peclet": "peclet3"}[view]
-        if not Eul:
-            raise ValueError("Eulerian results required for the '%s' view" % view)
-        mp = slc(Eul[key]).astype(float)
-        cmp_ = "bwr" if view == "rate" else cmap
-        im = ax.imshow(np.ma.masked_equal(mp, 0.0), cmap=cmp_, alpha=0.8,
-                       origin="upper", interpolation="nearest")
-        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04, label=view)
-
-    elif view in ("velocity", "flux"):
-        if view == "velocity":
-            field = result["u"][interval].mean(axis=2)         # (3,N)
-        else:
-            if not Eul:
-                raise ValueError("Eulerian results required for the flux view")
-            field = Eul["flux"]
-        comp = [field[c].reshape(n, order="F") for c in range(3)]
-        U = slc(comp[xdim]).astype(float)         # in-plane x-component
-        V = slc(comp[ydim]).astype(float)         # in-plane y-component
-        s = subsample or max(1, min(U.shape) // 20)
-        yy, xx = np.mgrid[0:U.shape[0], 0:U.shape[1]]
-        mag = np.sqrt(U ** 2 + V ** 2)
-        q = ax.quiver(xx[::s, ::s], yy[::s, ::s], U[::s, ::s], V[::s, ::s],
-                      mag[::s, ::s], cmap=cmap, angles="xy",
-                      scale_units="xy", pivot="mid")
-        fig.colorbar(q, ax=ax, fraction=0.046, pad=0.04, label="%s mag" % view)
-
-    elif view == "pathlines":
-        if not Lag or not Lag.get("SL"):
-            raise ValueError("Lagrangian results required for the pathlines view")
-        segs, vals = [], []
-        for pl, sp in zip(Lag["SL"], Lag["sstream"]):
-            pl = np.asarray(pl)
-            segs.append(np.column_stack([pl[:, xdim], pl[:, ydim]]))
-            vals.append(float(np.mean(sp)) if len(sp) else 0.0)
-        lc = LineCollection(segs, cmap=cmap, linewidths=0.7)
-        lc.set_array(np.asarray(vals))
-        ax.add_collection(lc)
-        ax.set_xlim(0, n[xdim] - 1)
-        ax.set_ylim(n[ydim] - 1, 0)                # match imshow orientation
-        fig.colorbar(lc, ax=ax, fraction=0.046, pad=0.04, label="mean speed")
-        title = "%s (%d, projected)" % (view, len(segs))
-    else:
-        raise ValueError("unknown urOMT view '%s'" % view)
-
-    ax.set_title(title, color="#e8c542", fontsize=9)
-    return ax
-
-
-def drawUROMT3D(fig, result, Eul=None, Lag=None, view="pathlines",
-                cmap="turbo", maxItems=2000, subsample=None, elev=20, azim=-60):
-    """Draw a 3-D urOMT result view on a matplotlib Figure (Axes3D) for the
-    embedded Qt viewer's 3-D mode. Pure matplotlib (headless-testable).
-
-    Coordinates are ROI voxel indices mapped x=col, y=row, z=slice.
-
-    Args:
-        view (str): 'pathlines' | 'velocity' | 'flux' | 'speed' | 'rate' | 'peclet'.
-        maxItems (int): cap on pathlines / scatter points / arrows.
-        fig (matplotlib.figure.Figure): Figure to draw on (cleared).
-        result (dict): solveUROMT output.
-        Eul (dict or None): runEULA output (for map and flux views).
-        Lag (dict or None): runGLAD output (for the pathlines view).
-        cmap (str): Colormap (default 'turbo').
-        subsample (int or None): Thinning of arrows and points.
-        elev (float): Camera elevation in degrees (default 20).
-        azim (float): Camera azimuth in degrees (default -60).
-
-    Returns:
-        matplotlib.axes.Axes: The 3D axes.
-    """
-    from mpl_toolkits.mplot3d.art3d import Line3DCollection  # lazy
-    import matplotlib
-    import matplotlib.cm as cm
-    import matplotlib.colors as mcolors
-    _getcmap = (matplotlib.colormaps.__getitem__
-                if hasattr(matplotlib, "colormaps") else cm.get_cmap)
-
-    n = [int(v) for v in result["n"]]
-    fig.clear()
-    ax = fig.add_subplot(111, projection="3d")
-    ax.set_facecolor("black")
-    ax.set_xlabel("col"), ax.set_ylabel("row"), ax.set_zlabel("slc")
-
-    if view == "pathlines":
-        if not Lag or not Lag.get("SL"):
-            raise ValueError("Lagrangian results required for the pathlines view")
-        SL, ss = Lag["SL"], Lag["sstream"]
-        idx = range(len(SL))
-        if len(SL) > maxItems:
-            idx = np.linspace(0, len(SL) - 1, maxItems).astype(int)
-        segs, vals = [], []
-        for i in idx:
-            pl = np.asarray(SL[i])
-            segs.append(np.column_stack([pl[:, 1], pl[:, 0], pl[:, 2]]))
-            vals.append(float(np.mean(ss[i])) if len(ss[i]) else 0.0)
-        lc = Line3DCollection(segs, cmap=cmap, linewidths=0.7)
-        lc.set_array(np.asarray(vals))
-        ax.add_collection3d(lc)
-        fig.colorbar(lc, ax=ax, fraction=0.03, pad=0.1, label="mean speed")
-        title = "pathlines 3D (%d)" % len(segs)
-
-    elif view in ("velocity", "flux", "speed", "rate", "peclet"):
-        mask3 = np.asarray(result["mask"]) > 0
-        ri, ci, si = np.where(mask3)
-        s = subsample or max(1, int((ri.size / maxItems) ** (1 / 1)) // 1 or 1)
-        if ri.size > maxItems:
-            sel = np.linspace(0, ri.size - 1, maxItems).astype(int)
-            ri, ci, si = ri[sel], ci[sel], si[sel]
-        if view in ("speed", "rate", "peclet"):
-            if not Eul:
-                raise ValueError("Eulerian results required for '%s'" % view)
-            arr = Eul[{"speed": "speed3", "rate": "rate3",
-                       "peclet": "peclet3"}[view]]
-            vals = np.asarray(arr)[ri, ci, si]
-            cmp_ = "bwr" if view == "rate" else cmap
-            p = ax.scatter(ci, ri, si, c=vals, cmap=cmp_, s=6, depthshade=False)
-            fig.colorbar(p, ax=ax, fraction=0.03, pad=0.1, label=view)
-            title = "%s 3D" % view
-        else:                                   # velocity / flux arrows
-            if view == "flux":
-                if not Eul:
-                    raise ValueError("Eulerian results required for flux")
-                field = Eul["flux"]
-            else:
-                field = result["u"][0].mean(axis=2)
-            comp = [field[c].reshape(n, order="F") for c in range(3)]
-            U, V, W = (comp[1][ri, ci, si], comp[0][ri, ci, si],
-                       comp[2][ri, ci, si])           # x=col,y=row,z=slc
-            mag = np.sqrt(U ** 2 + V ** 2 + W ** 2)
-            mx = mag.max() if mag.size else 1.0
-            colors = _getcmap(cmap)(mcolors.Normalize()(mag))
-            ax.quiver(ci, ri, si, U, V, W, length=2.0 / (mx + 1e-8),
-                      normalize=False, colors=colors, linewidth=0.6)
-            sm = cm.ScalarMappable(cmap=cmap,
-                                   norm=mcolors.Normalize(0, mx))
-            sm.set_array(mag)
-            fig.colorbar(sm, ax=ax, fraction=0.03, pad=0.1,
-                         label="%s mag" % view)
-            title = "%s 3D" % view
-    else:
-        raise ValueError("unknown urOMT 3D view '%s'" % view)
-
-    ax.set_xlim(0, n[1]); ax.set_ylim(0, n[0]); ax.set_zlim(0, n[2])
-    try:
-        ax.set_box_aspect((n[1], n[0], n[2]))
-    except Exception:  # noqa: BLE001 (older matplotlib)
-        pass
-    ax.view_init(elev=elev, azim=azim)
-    ax.set_title(title, color="#e8c542", fontsize=9)
-    return ax
-
-
-def showEulerian(planC, Eul, field="speed", scanNum=None, structNum=None,
-                 fluxVectors=True, subsample=2, magPctile=60.0,
-                 lengthScale=1.0, displayMode="3d", colormap="turbo"):
-    """Overlay an Eulerian map (speed/rate/peclet) and, optionally, the mean
-    flux vectors on the scan/ROI in napari (Part 5). Returns the viewer.
-
-    Args:
-        planC (cerr.plan_container.PlanC): Plan container.
-        Eul (dict): runEULA output.
-        field (str): 'speed' (default), 'rate' or 'peclet'.
-        scanNum (int or None): Scan to show; default the run's scan.
-        structNum (int or None): ROI structure to show.
-        fluxVectors (bool): Also show the mean flux vectors (default True).
-        subsample (int): Vector thinning (default 2).
-        magPctile (float): Vector magnitude percentile threshold (default 60).
-        lengthScale (float): Arrow length multiplier (default 1).
-        displayMode (str): napari display mode (default '3d').
-        colormap (str): Colormap of the map (default 'turbo').
-
-    Returns:
-        napari.Viewer: The viewer.
-    """
-    from cerr.viewer.pycerr_napari import showNapari        # lazy (Qt/GL)
-    sn = _scanNumOf(Eul) if scanNum is None else scanNum
-    vd = eulerianFluxVectors(Eul, subsample=subsample, magPctile=magPctile,
-                             lengthScale=lengthScale) if fluxVectors else {}
-    structNums = [] if structNum is None else [structNum]
-    out = showNapari(planC, scan_nums=sn, struct_nums=structNums,
-                     dose_nums=[], vectors_dict=vd, displayMode=displayMode)
-    viewer = out[0] if isinstance(out, tuple) else out
-    fullMap = eulerianMapToScan(Eul, field=field, planC=planC, scanNum=sn)
-    affine = _scanAffine(out)                          # align with the scan
-    kw = dict(name="Eulerian %s" % field, colormap=colormap, opacity=0.6,
-              blending="additive")
-    if affine is not None:
-        kw["affine"] = affine
-    viewer.add_image(fullMap, **kw)
-    return viewer
-
-
-def showLagrangian(planC, Lag, colorBy="speed", scanNum=None, structNum=None,
-                   maxTracks=2000, displayMode="3d", colormap="turbo"):
-    """Display Lagrangian transport pathlines as a napari Tracks layer coloured
-    by speed or Peclet (Part 5). Returns the viewer.
-
-    Args:
-        planC (cerr.plan_container.PlanC): Plan container.
-        Lag (dict): runGLAD output.
-        colorBy (str): 'speed' (default) or 'peclet'.
-        scanNum (int or None): Scan to show; default the run's scan.
-        structNum (int or None): ROI structure to show.
-        maxTracks (int): Maximum number of pathlines (default 2000).
-        displayMode (str): napari display mode (default '3d').
-        colormap (str): Track colormap (default 'turbo').
-
-    Returns:
-        napari.Viewer: The viewer.
-    """
-    from cerr.viewer.pycerr_napari import showNapari        # lazy (Qt/GL)
-    sn = _scanNumOf(Lag) if scanNum is None else scanNum
-    structNums = [] if structNum is None else [structNum]
-    out = showNapari(planC, scan_nums=sn, struct_nums=structNums,
-                     dose_nums=[], vectors_dict={}, displayMode=displayMode)
-    viewer = out[0] if isinstance(out, tuple) else out
-    data, props = pathlineTracks(Lag, colorBy=colorBy, maxTracks=maxTracks)
-    if data.shape[0]:
-        affine = _scanAffine(out)                      # align with the scan
-        kw = dict(properties=props, name="urOMT pathlines", color_by=colorBy,
-                  colormap=colormap)
-        if affine is not None:
-            kw["affine"] = affine
-        try:
-            viewer.add_tracks(data, **kw)
-        except TypeError:                              # older napari kwargs
-            kw.pop("color_by", None)
-            kw.pop("colormap", None)
-            viewer.add_tracks(data, **kw)
-    return viewer

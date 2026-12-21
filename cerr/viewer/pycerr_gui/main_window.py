@@ -5,7 +5,7 @@ from cerr.viewer.pycerr_gui.colorbars import DoseColorbarWidget, ScanColorbarWid
 from cerr.viewer.pycerr_gui.dialogs import (DvhDialog, ContourDialog, RegQaDialog,  # noqa: E402
                                             ScanDoseExportDialog, StructureExportDialog,
                                             StructureConsensusDialog, GammaDialog)
-from cerr.viewer.pycerr_gui.uromt_gui import UROMTDialog  # noqa: E402
+from cerr.viewer.pycerr_gui.plugins import load_viewer_tools  # noqa: E402
 from cerr.viewer.pycerr_gui.volume3d import Volume3DDialog  # noqa: E402
 
 # Fast contour extraction (matplotlib >= 3.6 ships contourpy); falls back to
@@ -21,6 +21,9 @@ IMAGE_FILTER = "NIfTI / NRRD (*.nii *.nii.gz *.nrrd)"
 
 
 class PyCerrViewer(QtWidgets.QMainWindow):
+    #: Emitted by clear_scene once the plan is unloaded (for add-on tools).
+    sceneCleared = QtCore.Signal()
+
     def __init__(self, planC=None):
         super().__init__()
         self.setWindowTitle("pyCERR Viewer")
@@ -80,7 +83,7 @@ class PyCerrViewer(QtWidgets.QMainWindow):
         self._toolWindows = []       # keep IMRTP/ROE windows alive
         self.contourCtl = None       # active ContourDialog (or None)
         self.regCtl = None           # active RegQaDialog (or None)
-        self.uromtOverlay = None     # cached urOMT result overlay (or None)
+        self.resultOverlay = None     # overlay set by an add-on tool (or None)
         self.dvfOverlay = None       # cached deformation-field overlay (or None)
         # IMRTP beam overlays: list of {"polylines": [Nx3,...], "color": rgb}
         self.beams = []
@@ -93,6 +96,7 @@ class PyCerrViewer(QtWidgets.QMainWindow):
         self._build_ui()
         self.statusBar().showMessage("Import a DICOM directory or NIfTI file to begin "
                                      "(File menu).")
+        load_viewer_tools(self)      # tools of other installed packages
         if planC is not None:
             self.setPlanC(planC)
 
@@ -167,7 +171,7 @@ class PyCerrViewer(QtWidgets.QMainWindow):
 
         With ``keep_view`` the current slice locators, pan/zoom and window are
         preserved instead of resetting to the image centre - used when scrubbing
-        co-registered longitudinal time points (e.g. urOMT), so the locators stay
+        co-registered longitudinal time points (e.g. a DCE-MRI series), so the locators stay
         on the structure the user navigated to.
 
         Args:
@@ -219,26 +223,28 @@ class PyCerrViewer(QtWidgets.QMainWindow):
         self.centerSpin.setValue(float(center))
         self.widthSpin.setValue(float(width))
 
-    # ---- urOMT result overlay on the main slice views --------------------
-    _UROMT_LABELS = {"speed": "speed (mm/t)", "rate": "rate r (1/t)",
-                     "peclet": "Peclet (-)", "velocity": "|v| (mm/t)",
-                     "flux": "flux (a.u. mm/t)",
-                     "fluxmag": "|flux| (a.u. mm/t)",
-                     "surfflux": "surface flux (a.u. mm3/t)",
-                     "pathlines": "speed (mm/t)"}
+    # ---- result overlay on the main slice views (used by add-on tools) ----
+    def set_result_overlay(self, ov):
+        """Show an overlay of maps, arrows or pathlines on the 2-D and 3-D views.
 
-    def _uromtEulIntervals(self, index, res):
-        """Per-interval Eulerian maps (cached per run), so the maps/flux overlays
-        can follow the timepoint slider instead of showing one time-average."""
-        from cerr.uromt.analyze import runEULAIntervals
-        cache = getattr(self, "_uromtEulIvlCache", None)
-        if cache is None:
-            cache = self._uromtEulIvlCache = {}
-        if index not in cache:
-            cache[index] = runEULAIntervals(res)
-        return cache[index]
+        The drawing half of an add-on tool's result display: the tool prepares
+        the data and this shows it, replacing any earlier result overlay. The
+        registration-QA deformation field is separate and stays on.
 
-    def _uromtHeadCeiling(self):
+        Args:
+            ov (dict): Overlay in the form :mod:`cerr.viewer.vector_overlay` describes, with
+                ``map3``, ``comps`` or ``segs`` on the grid of the displayed scan.
+        """
+        self.resultOverlay = ov
+        self._refresh_overlay_views()
+
+    def clear_result_overlay(self):
+        """Remove the result overlay from the scan views."""
+        if getattr(self, "resultOverlay", None) is not None:
+            self.resultOverlay = None
+            self._refresh_overlay_views()
+
+    def overlay_head_ceiling(self):
         """Hard arrowhead-length ceiling in data units (cm).
 
         Two of the scan's FINEST voxels: the arrowheads annotate this data, so
@@ -246,7 +252,7 @@ class PyCerrViewer(QtWidgets.QMainWindow):
         fixed millimetre number is either huge on a fine scan or invisible on a
         coarse one.
         """
-        from cerr.uromt.viz import _HEAD_MAX_VOXELS, _HEAD_MAX_FALLBACK_CM
+        from cerr.viewer.vector_overlay import _HEAD_MAX_VOXELS, _HEAD_MAX_FALLBACK_CM
         scans = getattr(self.planC, "scan", None) or []
         cur = getattr(self, "scanNum", None)
         idx = cur if (cur is not None and 0 <= cur < len(scans)) else 0
@@ -259,375 +265,8 @@ class PyCerrViewer(QtWidgets.QMainWindow):
             pass
         return _HEAD_MAX_FALLBACK_CM
 
-    def _uromtSurfaceFlux(self, index, res):
-        """Per-interval in/out/net flux through the ROI SURFACE (cached).
-
-        ``|flux|`` is a magnitude and says nothing about direction; in- and
-        outflux only exist relative to a surface, so this integrates the
-        outward normal component of ``rho * v_eff`` over the boundary of the
-        run's ROI mask. Sign convention is outward-positive: ``net > 0`` means
-        the region is losing tracer over that interval.
-        """
-        from cerr.uromt.analyze import intervalSurfaceFlux
-        cache = getattr(self, "_uromtSurfFluxCache", None)
-        if cache is None:
-            cache = self._uromtSurfFluxCache = {}
-        if index not in cache:
-            cache[index] = intervalSurfaceFlux(
-                self._uromtEulIntervals(index, res))
-        return cache[index]
-
-    def _uromtRoiMaskToScan(self, res, scanShape):
-        """ROI mask mapped onto the full scan grid (nearest-neighbour zoom for
-        resized runs), used to restrict the velocity quiver to the ROI."""
-        from scipy.ndimage import zoom
-        m = np.asarray(res["mask"]).astype(float)
-        rs_, re_, cs_, ce_, ss_, se_ = res["bbox"]
-        target = (re_ - rs_, ce_ - cs_, se_ - ss_)
-        if m.shape != target:
-            m = zoom(m, [t / s for t, s in zip(target, m.shape)], order=0)
-        full = np.zeros(scanShape, dtype=bool)
-        full[rs_:re_, cs_:ce_, ss_:se_] = m > 0.5
-        return full
-
-    #: Quantities offered as the colour channel of the vector and pathline
-    #: overlays, with the label shown on the colorbar.
-    _UROMT_COLOR_LABELS = {"speed": "|v| (mm/t)",
-                           "effSpeed": "|v_eff| (mm/t)",
-                           "peclet": "Peclet (-)", "rate": "rate r (1/t)",
-                           "rho": "rho (a.u.)", "flux": "|flux| (a.u. mm/t)"}
-
-    def _uromtVectorColor(self, ov, index, res, scanShape, ivl, colorBy,
-                          stat, view):
-        """Colour the velocity/flux quiver by any Eulerian quantity.
-
-        The vector twin of the pathline colour-by: a pathline reduces a
-        quantity over its own vertices, a vector reduces the same quantity over
-        the run's time intervals at its voxel ('along' = the displayed
-        interval). Both read the same per-step definitions
-        (``analyze._stepQuantities``), so an arrow and the pathline segment
-        through its voxel report the same number. Sets ``colorMap3`` (full scan
-        grid), ``colorRange`` and ``diverging`` on the overlay; arrow LENGTH is
-        untouched and still carries the drawn field's magnitude.
-        """
-        from cerr.uromt import analyze, viz
-        q = str(colorBy or "speed")
-        if q not in analyze.QUANTITIES:
-            return
-        st = str(stat or "median").lower().replace(" path", "")
-        ei = self._uromtEulIntervals(index, res)
-        estats = analyze.eulerianStats(ei, q)
-        if estats is None:
-            return
-        roiMap = (estats["along"][ivl] if st == "along"
-                  else estats.get(st, estats["median"]))
-        full = viz.eulerianMapToScan(
-            {"%s3" % q: roiMap, "bbox": res["bbox"]}, field=q,
-            scanShape=scanShape)
-        # Colour only where an arrow is drawn, and scale to the p99 of those
-        # voxels: the ROI boundary carries a handful of extreme values that
-        # would otherwise flatten the whole map to one colour.
-        mag = np.sqrt(sum(np.asarray(c) ** 2 for c in ov["comps"]))
-        vox = full[mag > 0]
-        vox = vox[np.isfinite(vox)]
-        if not vox.size:
-            return
-        if q == "rate":                              # signed: symmetric range
-            a = float(np.nanpercentile(np.abs(vox), 99)) or 1.0
-            ov["colorRange"] = (-a, a)
-            ov["diverging"] = True
-        else:
-            ov["colorRange"] = (0.0, float(np.nanpercentile(vox, 99)) or 1.0)
-        ov["colorMap3"] = full
-        ov["label"] = "%s (%s)" % (self._UROMT_COLOR_LABELS.get(q, q), st)
-
-    def set_uromt_overlay(self, index, view="speed", alpha=0.6, interval=0,
-                          subsample=1, grow=1.0, lengthScale=1.0,
-                          lineWidth=2.0,
-                          pathSpfs=None, pathColorBy="median",
-                          colorBy="speed"):
-        """Overlay a stored ``planC.urOMT[index]`` result on the 2-D scan views.
-
-        ``view`` is one of 'speed' | 'rate' | 'peclet' (Eulerian colourwash),
-        'velocity' | 'flux' (quiver) or 'pathlines'. The overlay is cached on the
-        full scan grid so each slice just slices/quivers it (no popup). The maps,
-        flux and velocity are all taken from the **time interval** matching the
-        selected timepoint (so scrubbing the timepoint slider updates them);
-        pathlines are a whole-run summary. The velocity/flux quiver is restricted
-        to the ROI mask (the calculation grid). A global ``vrange`` + ``label``
-        are stored so the colour-coding is consistent across slices and drives the
-        dialog colorbar. ``subsample`` thins the quiver (1 = one arrow/voxel).
-
-        For the pathlines view, each path ends in a narrow arrowhead showing its
-        direction (no seed marker: one marker per path obscured the paths
-        themselves), and ``grow`` in [0, 1] truncates
-        every path to its leading fraction so the paths can be animated growing
-        outward from their seeds. Because every pathline carries the same number
-        of vertices, that fraction is a **time** fraction: fast paths draw
-        proportionally more arc length than slow ones at each step of the sweep.
-
-        ``lengthScale`` multiplies the drawn extent of both the velocity/flux
-        arrows and the pathlines (paths scale about their seed, keeping their
-        shape). It is purely a display control - the stored result is untouched.
-
-        Pathlines are drawn at their TRUE extent (``lengthScale`` 1.0). Real
-        transport is often well under a voxel, so raise ``lengthScale`` to see
-        it - the factor is then appended to the overlay label, since a scaled
-        path ends where the particle did NOT go.
-
-        Pathlines are drawn for the voxels ON the displayed slice only - a
-        vertex counts when it rounds to this slice index - matching the
-        velocity/flux quiver, which is sliced outright. A path crossing the
-        slice contributes just its in-slice portion, and its end arrow marks
-        where it leaves the slice, which is not necessarily its true terminus.
-
-        ``lineWidth`` scales the stroke of both the vector arrows and the
-        pathlines together, in 2-D and 3-D; 2.0 is the default (1.0 is the
-        base weight, which is too fine to read over anatomy at typical zoom).
-
-        Density in 3-D is governed solely by ``subsample`` - no arrow or path
-        count is capped, so N=1 on a large ROI draws tens of thousands of glyphs
-        and will render slowly. Raise ``subsample`` if it drags.
-
-        ``pathColorBy`` selects how pathlines are coloured: ``'along'`` shades
-        each path along its length (one matplotlib Path per segment, ~2.3x the
-        draw cost) while ``'mean'``, ``'median'`` (default) and ``'max'`` give
-        each path a single colour from that statistic of its speed, drawn as one
-        polyline - 10x fewer Path objects. The statistic is over the whole path,
-        so it does not change as ``grow`` sweeps.
-
-        ``colorBy`` picks WHICH quantity drives the colour of the pathlines
-        *and* of the velocity/flux vectors: 'speed' ``|v|``, 'effSpeed' ``|v_eff|``,
-        'peclet', 'rate', 'rho' or 'flux' (``|rho v_eff|``). ``pathColorBy`` picks
-        HOW it is reduced, and means the same thing for both overlays: 'mean',
-        'median' or 'max' over a path's vertices / over a vector's time
-        intervals, or 'along' for the un-reduced value - per vertex along the
-        path, per displayed interval for a vector. Both overlays read the same
-        per-quantity numbers (Part 4's ``Lag['streams']`` for paths, the
-        per-interval Eulerian maps for vectors), so a vector and the pathline
-        segment through the same voxel report the same value.
-
-        ``pathSpfs`` overrides the pathline density; ``None`` (the default, and
-        what the dialog uses) means the pathlines share the vectors'
-        ``subsample``, so one density control governs both. It is applied the
-        same way per view: in 2-D it thins IN-PLANE
-        among the paths seeded on the displayed slice (N=1 = one path per ROI
-        voxel of that slice), in 3-D it thins the seeds in all three directions
-        (N=2 = one eighth of the ROI). It is display-only - Part 4 integrates
-        every ROI voxel once, so changing N never re-integrates.
-
-        Args:
-            index (int): Index into planC.urOMT.
-            view (str): 'speed', 'rate', 'peclet', 'velocity', 'flux' or 'pathlines' (default
-                'speed').
-            alpha (float): Overlay opacity, 0 to 1 (default 0.6).
-            interval (int): Time interval whose maps, flux and velocity are shown (clipped to
-                the run's intervals; default 0).
-            subsample (int): Show every N-th arrow/pathline (default 1).
-            grow (float): Fraction (0 to 1) of each pathline drawn, for animation (default 1.0).
-            lengthScale (float): Display multiplier for arrow and pathline length (default 1.0).
-            lineWidth (float): Stroke width of arrows and pathlines (default 2.0).
-            pathSpfs (int or None): Pathline density; None uses ``subsample``.
-            pathColorBy (str): How the colour quantity is reduced: 'mean', 'median' (default),
-                'max' or 'along'.
-            colorBy (str): Quantity that colours paths and vectors: 'speed' (default),
-                'effSpeed', 'peclet', 'rate', 'rho' or 'flux'.
-        """
-        from cerr.uromt import viz
-        from cerr.uromt.analyze import runGLAD
-        runs = getattr(self.planC, "urOMT", None) or []
-        if index is None or index < 0 or index >= len(runs):
-            return
-        run = runs[index]
-        res = run.UROMTResult
-        Lag = run.UROMTLagrangian or None
-        scanShape = self.scan3M.shape
-        sf, dr = res.get("sizeFactor", 1.0), res.get("doResize", 0)
-        nIv = len(res["u"])
-        ivl = int(np.clip(interval, 0, max(0, nIv - 1)))
-        ov = {"view": view, "alpha": float(alpha), "index": int(index),
-              "headMaxData": self._uromtHeadCeiling(),
-              "subsample": max(1, int(subsample)),
-              "lengthScale": float(lengthScale),
-              "lineWidth": float(lineWidth),
-              "label": self._UROMT_LABELS.get(view, view)}
-        if view == "surfflux":
-            sf = self._uromtSurfaceFlux(index, res)
-            ov["map3"] = viz.eulerianMapToScan(
-                {"surfflux3": sf["map3"][ivl], "bbox": res["bbox"]},
-                field="surfflux", scanShape=scanShape)
-            nz = ov["map3"][ov["map3"] != 0]
-            a = float(np.nanpercentile(np.abs(nz), 99)) if nz.size else 1.0
-            ov["vrange"] = (-a, a)          # signed: leaving vs entering
-            ov["diverging"] = True
-            inF, outF, net = (sf["influx"][ivl], sf["outflux"][ivl],
-                              sf["net"][ivl])
-            ov["surfaceFlux"] = {"influx": inF, "outflux": outF, "net": net}
-            ov["label"] = ("surf flux: in %.3g / out %.3g / net %.3g (%s)"
-                           % (inF, outF, net,
-                              "loss" if net > 0 else "gain"))
-        elif view in ("speed", "rate", "peclet", "fluxmag"):
-            ei = self._uromtEulIntervals(index, res)
-            if view == "fluxmag":                      # |flux| colourwash
-                fmag = np.sqrt(np.sum(np.asarray(ei["flux"][ivl]) ** 2, axis=0))
-                EulI = {"fluxmag3": fmag, "bbox": res["bbox"],
-                        "frameScanNums": res.get("frameScanNums")}
-            else:
-                EulI = {"speed3": ei["speed"][ivl], "rate3": ei["rate"][ivl],
-                        "peclet3": ei["peclet"][ivl], "bbox": res["bbox"],
-                        "frameScanNums": res.get("frameScanNums")}
-            ov["map3"] = viz.eulerianMapToScan(EulI, field=view,
-                                               scanShape=scanShape)
-            nz = ov["map3"][ov["map3"] != 0]
-            if view == "rate":                         # diverging, symmetric
-                a = float(np.nanpercentile(np.abs(nz), 99)) if nz.size else 1.0
-                ov["vrange"] = (-a, a)
-            else:
-                ov["vrange"] = (0.0, float(np.nanpercentile(nz, 99))
-                                if nz.size else 1.0)
-        elif view in ("velocity", "flux"):
-            if view == "flux":
-                ei = self._uromtEulIntervals(index, res)
-                field = ei["flux"][ivl]                # (3, *n) for this interval
-            else:
-                field = res["u"][ivl].mean(axis=2)
-            comps = viz.fieldToScan(field, res["n"], res["bbox"],
-                                    scanShape, sf, dr)
-            roi = self._uromtRoiMaskToScan(res, scanShape)   # ROI calc grid
-            for c in comps:
-                c[~roi] = 0.0
-            # Winsorize the magnitude to a robust cap so the non-physical
-            # boundary velocities (where the rho-weighted kinetic energy barely
-            # constrains u) don't make arrows jump to huge lengths. Vectors above
-            # the cap are scaled down to it, preserving direction.
-            mag = np.sqrt(sum(c ** 2 for c in comps))
-            nz = mag[mag > 0]
-            cap = float(np.nanpercentile(nz, 95)) if nz.size else 1.0
-            if cap > 0:
-                clampF = np.minimum(1.0, cap / (mag + 1e-12))
-                for c in comps:
-                    c *= clampF
-            ov["comps"] = comps
-            ov["vrange"] = (0.0, cap)                # arrow LENGTH scaling
-            # Colour channel: any Eulerian quantity, reduced over time the same
-            # way the pathline statistics reduce over a path ('along' = this
-            # interval). The arrows keep their magnitude as length, so both
-            # channels stay readable. Skipped when the choice is plain |v| of
-            # the drawn field, which the quiver already colours by.
-            self._uromtVectorColor(ov, index, res, scanShape, ivl,
-                                   colorBy, pathColorBy, view)
-        elif view == "pathlines":
-            # Part 4 integrates EVERY ROI voxel; thinning is a display choice
-            # applied per view (in-plane in 2-D, all three directions in 3-D),
-            # so changing the density never re-integrates.
-            Lag = Lag or runGLAD(res)
-            if pathSpfs is not None:      # density is per-view display thinning
-                ov["subsample"] = max(1, int(pathSpfs))
-            # Mapping ROI paths onto the scan grid depends only on the run's
-            # bbox/resize, never on a display control, so cache it per run
-            # rather than redoing 66k paths on every control change.
-            pkey = (int(index), float(sf), int(dr))
-            pcache = getattr(self, "_uromtPathCache", None)
-            if pcache is None:
-                pcache = self._uromtPathCache = {}
-            if pcache.get("key") != pkey:
-                pcache["key"] = pkey
-                pcache["val"] = viz.pathlinesToScanVox(Lag, sf, dr,
-                                                       perVertex=True)
-            segs, vals, spds = pcache["val"]
-            ov["segs"] = (segs, vals)
-            # Seed voxel of every path, built ONCE: the 2-D overlay selects the
-            # paths for a slice from this instead of looping over all of them
-            # on every redraw (~98% of paths are rejected per slice).
-            # Seed voxels come from Part 4 (Lag['seedVox']); they are in ROI
-            # coords, so shift to the scan grid the paths were mapped onto.
-            sv0 = Lag.get("seedVox")
-            if sv0 is not None and len(sv0):
-                bb = Lag.get("bbox") or (0, 0, 0, 0, 0, 0)
-                ov["pathSeedVox"] = (np.asarray(sv0) / (sf if dr else 1.0)
-                                     + np.array([bb[0], bb[2], bb[4]])
-                                     ).round().astype(int)
-            else:                       # runs stored before Part 4 cached it
-                ov["pathSeedVox"] = (np.rint(np.array([s[0] for s in segs]))
-                                     .astype(int) if segs else
-                                     np.zeros((0, 3), dtype=int))
-            # Draw ~_PATH_MAX_SEGS segments per path: the recorded vertices
-            # (one per integration sub-step) oversample curves that span a
-            # couple of voxels, and each one costs a matplotlib Path.
-            nv = int(segs[0].shape[0]) if segs else 2
-            ov["pathDecim"] = max(1, nv // _PATH_MAX_SEGS)
-            ov["grow"] = float(grow)
-            # NOTE: pathlines are SHORT - on the reference breast case 88% of
-            # seeds move under one voxel - so at 1x they can render as near
-            # dots. That is their TRUE physical extent; exaggerating it is the
-            # user's explicit choice through `lengthScale`, not something the
-            # display does silently (an auto-fit ends a path where the particle
-            # did not go, and the factor was easy to miss in the label).
-            # Colour channel: WHICH quantity (colorBy) reduced HOW
-            # (pathColorBy). Both come from Part 4's per-quantity streams, so
-            # switching either is a look-up - nothing is re-integrated and
-            # nothing is re-reduced except the first per-segment array of a
-            # quantity, which is then cached on the run.
-            from cerr.uromt import analyze
-            q = str(colorBy or "speed")
-            if q not in analyze.QUANTITIES:
-                q = "speed"
-            ov["pathColorBy"] = str(pathColorBy).lower().replace(" path", "")
-            ov["colorQuantity"] = q
-            stat = analyze.pathStats(Lag, q)
-            vert = analyze.streamOf(Lag, q)
-            if stat is None or vert is None:      # quantity not sampled by an
-                q = "speed"                       # older stored run
-                ov["colorQuantity"] = q
-                stat = analyze.pathStats(Lag, q) or viz.pathSpeedStats(spds)
-                vert = analyze.streamOf(Lag, q)
-            nVert = int(segs[0].shape[0]) if segs else 0
-            # Per-vertex values of the chosen quantity, as an (M, nVert) array:
-            # the drawing code indexes it exactly like the old per-path list,
-            # without materializing 66k Python objects.
-            ov["pathVertVals"] = (analyze.alignStreamToVertices(vert, nVert)
-                                  if vert is not None and nVert
-                                  else spds)
-            ov["pathStat"] = stat
-            ov["pathSegVals"] = analyze.segmentValues(Lag, q)
-            # Scale to the p99 of whatever is actually being colour-coded: the
-            # per-vertex samples for 'along', else the chosen statistic. Using
-            # the wrong one wastes most of the colormap (per-path means are
-            # compressed toward the middle of the per-vertex range).
-            if ov["pathColorBy"] == "along":
-                ref = np.asarray(ov["pathVertVals"]).ravel()
-            else:
-                ref = stat.get(ov["pathColorBy"], stat["median"])
-            ref = np.asarray(ref)[np.isfinite(ref)] if len(ref) else ref
-            if q == "rate":                       # signed: symmetric range
-                a = (float(np.nanpercentile(np.abs(ref), 99))
-                     if len(ref) else 1.0) or 1.0
-                ov["vrange"] = (-a, a)
-                ov["diverging"] = True
-            else:
-                ov["vrange"] = (0.0, float(np.nanpercentile(ref, 99))
-                                if len(ref) else 1.0)
-            # The length scale is disclosed in the label whenever it is not
-            # 1x: a scaled path ends where the particle did NOT go.
-            ls = float(lengthScale)
-            ov["label"] = "%s (%s)%s" % (
-                self._UROMT_COLOR_LABELS.get(q, q), ov["pathColorBy"],
-                ("" if abs(ls - 1.0) < 1e-6 else " [paths x%g]" % ls))
-        else:
-            return
-        self.uromtOverlay = ov
-        self._refresh_uromt_views()
-        if getattr(self, "_uromtDialog", None) is not None:   # update its colorbar
-            self._uromtDialog._updateColorbar(ov)
-
-    def clear_uromt_overlay(self):
-        """Remove the urOMT overlay from the scan views."""
-        if getattr(self, "uromtOverlay", None) is not None:
-            self.uromtOverlay = None
-            self._refresh_uromt_views()
-
-    def _refresh_uromt_views(self):
-        """Redraw for a urOMT overlay change only.
+    def _refresh_overlay_views(self):
+        """Redraw for a result- or deformation-overlay change only.
 
         A 3-D scene is updated by swapping just the overlay actors: rebuilding
         it wholesale costs the scan volume, structure surfaces, dose and cut
@@ -641,42 +280,42 @@ class PyCerrViewer(QtWidgets.QMainWindow):
             view = self.views[orient]
             pl = getattr(view, "vtk_widget", None)
             if view.is3d and view.uses_vtk and pl is not None:
-                if self._swap_uromt_actors(pl):
+                if self._swap_overlay_actors(pl):
                     continue
             self.refresh_views(only=orient)
         dlg = getattr(self, "_volume3dDialog", None)
         if dlg is not None:
             try:
-                dlg.update_uromt()
+                dlg.update_overlays()
             except Exception:  # noqa: BLE001 (dialog may be closing)
                 self._volume3dDialog = None
 
-    def _swap_uromt_actors(self, pl):
-        """Replace the urOMT actors in one pyvista scene. False if the scene is
+    def _swap_overlay_actors(self, pl):
+        """Replace the overlay actors in one pyvista scene. False if the scene is
         not built yet (nothing to swap into), so the caller redraws it fully."""
         try:
             if not len(pl.actors):
                 return False
-            for nm in UROMT_3D_ACTORS + DVF_3D_ACTORS:
+            for nm in RESULT_3D_ACTORS + DVF_3D_ACTORS:
                 pl.remove_actor(nm, render=False)
-            if getattr(self, "uromtOverlay", None) is not None:
-                self._add_uromt_3d_vtk(pl)
+            if getattr(self, "resultOverlay", None) is not None:
+                self._add_overlay_3d_vtk(pl)
             if getattr(self, "dvfOverlay", None) is not None:
-                self._add_uromt_3d_vtk(pl, ov=self.dvfOverlay, prefix="dvf")
+                self._add_overlay_3d_vtk(pl, ov=self.dvfOverlay, prefix="dvf")
             pl.render()
             return True
         except Exception:  # noqa: BLE001
             return False
 
-    def _draw_uromt_overlay(self, winId, ax, extent, hV, vV, slicer):
-        from cerr.uromt import viz
+    def _draw_result_overlay(self, winId, ax, extent, hV, vV, slicer):
+        from cerr.viewer import vector_overlay as vov
         orientation = self.views[winId].orientation
-        hA, vA, tA = UROMT_AXES[orientation]
+        hA, vA, tA = OVERLAY_AXES[orientation]
         k = self.slices[winId]
-        viz.drawUROMTOverlay(ax, self.uromtOverlay, k, hV, vV, extent, slicer,
+        vov.drawOverlay(ax, self.resultOverlay, k, hV, vV, extent, slicer,
                              hA, vA, tA, self.scan3M.shape,
-                             alpha=self.uromtOverlay.get("alpha", 0.6),
-                             colorbar=False)   # colorbar lives in the urOMT dialog
+                             alpha=self.resultOverlay.get("alpha", 0.6),
+                             colorbar=False)   # colorbar lives in the tool's dialog
 
     # ---- deformation vector field overlay on the main slice views -------
     #: Colour channels offered for the DVF quiver: key -> colorbar label. These
@@ -804,7 +443,7 @@ class PyCerrViewer(QtWidgets.QMainWindow):
               "alpha": float(alpha), "subsample": max(1, int(subsample)),
               "lengthScale": float(lengthScale), "lineWidth": float(lineWidth),
               "trueScale": bool(trueScale),
-              "headMaxData": self._uromtHeadCeiling(),
+              "headMaxData": self.overlay_head_ceiling(),
               "resolution": info["resolution"]}
         # Arrow LENGTH is clipped at ``vrange``, so that has to be the true max:
         # clipping a DVF would silently understate exactly the displacements a
@@ -837,14 +476,14 @@ class PyCerrViewer(QtWidgets.QMainWindow):
             label += " - median"
         ov["label"] = label
         self.dvfOverlay = ov
-        self._refresh_uromt_views()
+        self._refresh_overlay_views()
         return ov
 
     def clear_dvf_overlay(self):
         """Remove the deformation vector field overlay from the scan views."""
         if getattr(self, "dvfOverlay", None) is not None:
             self.dvfOverlay = None
-            self._refresh_uromt_views()
+            self._refresh_overlay_views()
 
     def _dvf_slice_grid(self, winId):
         """(hV, vV, slicer, gridShape) for the DVF overlay in one 2-D view.
@@ -858,7 +497,7 @@ class PyCerrViewer(QtWidgets.QMainWindow):
         ov = getattr(self, "dvfOverlay", None)
         if ov is None:
             return None
-        hA, vA, tA = UROMT_AXES[self.views[winId].orientation]
+        hA, vA, tA = OVERLAY_AXES[self.views[winId].orientation]
         xg, yg, zg = ov["axes"]
         axisVals = {0: yg, 1: xg, 2: zg}     # scan axis -> physical coords (cm)
         scanVals = {0: self.yV, 1: self.xV, 2: self.zV}
@@ -881,47 +520,47 @@ class PyCerrViewer(QtWidgets.QMainWindow):
         return axisVals[hA], axisVals[vA], slicer, ov["comps"][0].shape
 
     def _draw_dvf_overlay(self, winId, ax, extent):
-        from cerr.uromt import viz
+        from cerr.viewer import vector_overlay as vov
         grid = self._dvf_slice_grid(winId)
         if grid is None:
             return
         hV, vV, slicer, shape = grid
-        hA, vA, tA = UROMT_AXES[self.views[winId].orientation]
+        hA, vA, tA = OVERLAY_AXES[self.views[winId].orientation]
         ov = self.dvfOverlay
         # k is only read by the pathline branch, which a DVF never has.
-        viz.drawUROMTOverlay(ax, ov, 0, hV, vV, extent, slicer, hA, vA, tA,
+        vov.drawOverlay(ax, ov, 0, hV, vV, extent, slicer, hA, vA, tA,
                              shape, alpha=ov.get("alpha", 0.9),
                              colorbar=False)  # colorbar lives in the QA dialog
 
-    def _uromt_3d_geometry(self, maxArrows=None, maxPaths=None, ov=None):
+    def _overlay_3d_geometry(self, maxArrows=None, maxPaths=None, ov=None):
         """3-D overlay geometry (vectors / pathlines) in physical coords from a
-        cached overlay; delegates to :func:`cerr.uromt.viz.overlayTo3D` (kept
+        cached overlay; delegates to :func:`cerr.viewer.vector_overlay.overlayTo3D` (kept
         there so the coordinate mapping / arrow scaling is headless testable).
 
-        ``ov`` defaults to the urOMT overlay. An overlay sampled on a grid of
+        ``ov`` defaults to the result overlay. An overlay sampled on a grid of
         its own - the DVF, which is strided - carries its own coordinate axes
         in ``ov['axes']``; everything else is indexed on the scan grid."""
-        from cerr.uromt import viz
-        ov = getattr(self, "uromtOverlay", None) if ov is None else ov
+        from cerr.viewer import vector_overlay as vov
+        ov = getattr(self, "resultOverlay", None) if ov is None else ov
         xV, yV, zV = (ov or {}).get("axes", (self.xV, self.yV, self.zV))
-        return viz.overlayTo3D(ov, xV, yV, zV,
+        return vov.overlayTo3D(ov, xV, yV, zV,
                                maxArrows=maxArrows, maxPaths=maxPaths,
                                lengthScale=float((ov or {}).get("lengthScale",
                                                                 1.0)))
 
-    def _add_uromt_3d_vtk(self, pl, ov=None, prefix="uromt"):
+    def _add_overlay_3d_vtk(self, pl, ov=None, prefix="result"):
         """Add overlay vectors / scalar maps / pathlines to the pyvista 3-D scene.
 
         Colour-coding uses the same global ``vrange`` + colormap as the dialog
         colorbar. Velocity arrows are coloured by magnitude (no start/stop sphere
         markers in 3-D - they would blanket and hide the coloured arrows).
 
-        ``ov`` and ``prefix`` default to the urOMT overlay and its actor names;
+        ``ov`` and ``prefix`` default to the result overlay and its actor names;
         the DVF overlay passes its own so both can share one scene - a pyvista
         actor name is unique, so a shared name would make one overlay silently
         replace the other."""
-        ov = getattr(self, "uromtOverlay", None) if ov is None else ov
-        geom = self._uromt_3d_geometry(ov=ov)
+        ov = getattr(self, "resultOverlay", None) if ov is None else ov
+        geom = self._overlay_3d_geometry(ov=ov)
         if geom is None:
             return
         lo, hi = ov.get("vrange", (None, None))
@@ -931,11 +570,11 @@ class PyCerrViewer(QtWidgets.QMainWindow):
         # opacity" slider), not the dialog's 2-D opacity spinbox.
         op = float(self.plane3dOpacity)
         lw = float(ov.get("lineWidth", 1.0))   # shared stroke control
-        from cerr.uromt.viz import _headCeiling
+        from cerr.viewer.vector_overlay import _headCeiling
         headCeil = _headCeiling(ov)            # hard head ceiling, data units
         clim = (lo, hi) if (lo is not None and hi is not None and hi > lo) \
             else None
-        # No pyvista scalar bar: the single colour legend lives in the urOMT
+        # No pyvista scalar bar: the single colour legend lives in the tool's
         # dialog (the colour-coding here uses the same global vrange + colormap).
         if "scalar" in geom:                            # speed / rate / Peclet
             g = geom["scalar"]
@@ -964,7 +603,7 @@ class PyCerrViewer(QtWidgets.QMainWindow):
             # millimetre ceiling the 2-D overlay obeys - a long arrow gets a
             # proportionally long head. Shrink the fraction against the LONGEST
             # arrow so no head in the scene exceeds the ceiling.
-            from cerr.uromt.viz import capTipFraction
+            from cerr.viewer.vector_overlay import capTipFraction
             maxLen = (float(np.max(np.linalg.norm(g["vec"], axis=1)))
                       if len(g["vec"]) else 0.0)
             tipFrac = capTipFraction(0.4, maxLen, headCeil)
@@ -1051,21 +690,21 @@ class PyCerrViewer(QtWidgets.QMainWindow):
                             opacity=op, pickable=False, show_scalar_bar=False,
                             name="%s_path_end" % prefix, render=False)
 
-    def _add_uromt_3d_mpl(self, ax, ov=None):
+    def _add_overlay_3d_mpl(self, ax, ov=None):
         """Add overlay vectors / pathlines to the matplotlib 3-D fallback.
 
-        ``ov`` defaults to the urOMT overlay; the DVF overlay passes its own."""
+        ``ov`` defaults to the result overlay; the DVF overlay passes its own."""
         import matplotlib
         import matplotlib.cm as cm
         import matplotlib.colors as mcolors
-        ov = getattr(self, "uromtOverlay", None) if ov is None else ov
-        geom = self._uromt_3d_geometry(ov=ov)  # uncapped; density = subsample
+        ov = getattr(self, "resultOverlay", None) if ov is None else ov
+        geom = self._overlay_3d_geometry(ov=ov)  # uncapped; density = subsample
         if geom is None:
             return
         lo, hi = ov.get("vrange", (None, None))
         op = float(self.plane3dOpacity)   # 3-D overlay shares plane opacity
         lw = float(ov.get("lineWidth", 1.0))   # shared stroke control
-        from cerr.uromt.viz import _headCeiling
+        from cerr.viewer.vector_overlay import _headCeiling
         headCeil = _headCeiling(ov)            # hard head ceiling, data units
         cmName = ("bwr" if (ov.get("view") == "rate" or ov.get("diverging"))
                   else "turbo")
@@ -1093,7 +732,7 @@ class PyCerrViewer(QtWidgets.QMainWindow):
             crng = ov.get("colorRange") if "color" in g else None
             # `arrow_length_ratio` is a fraction of each arrow, so cap it
             # against the longest one to honour the millimetre ceiling.
-            from cerr.uromt.viz import capTipFraction
+            from cerr.viewer.vector_overlay import capTipFraction
             ratio = capTipFraction(
                 0.4, float(np.max(np.linalg.norm(v, axis=1))) if len(v) else 0,
                 headCeil)
@@ -1118,7 +757,7 @@ class PyCerrViewer(QtWidgets.QMainWindow):
                     linewidths=0.9 * lw, alpha=op))
             if "pathEnd" in geom and len(geom["paths"]) <= _PATH_CONE_MAX:
                 # One narrow arrow per path, drawn ON the path's own last
-                # segment (see viz.drawUROMTOverlay): an arrow of some other
+                # segment (see vector_overlay.drawOverlay): an arrow of some other
                 # length, however capped, is a stroke that does not lie on the
                 # trajectory and reads as a separate glyph.
                 e = np.asarray(geom["pathEnd"], dtype=float)
@@ -1128,7 +767,7 @@ class PyCerrViewer(QtWidgets.QMainWindow):
                       if nrm is not None else "k")
                 # the head is a fraction of each (short) tail segment; cap it
                 # against the longest so it obeys the millimetre ceiling too
-                from cerr.uromt.viz import capTipFraction
+                from cerr.viewer.vector_overlay import capTipFraction
                 hRatio = capTipFraction(
                     0.5, float(np.max(np.linalg.norm(d, axis=1))) if len(d)
                     else 0, headCeil)
@@ -1558,8 +1197,7 @@ class PyCerrViewer(QtWidgets.QMainWindow):
                          self.show_imrtp_gui)
         toolsM.addAction("&ROE (Radiotherapy Outcomes Explorer)...",
                          self.show_roe_gui)
-        toolsM.addAction("&urOMT (fluid transport on longitudinal scans)...",
-                         self.show_uromt_dialog)
+        self.toolsMenu = toolsM      # add_tool_action appends here
 
         helpM = m.addMenu("&Help")
         helpM.addAction("&Controls", self.show_controls)
@@ -1726,8 +1364,8 @@ class PyCerrViewer(QtWidgets.QMainWindow):
         self._update_isodose_enabled()
         pl.addWidget(grpDose)
 
-        # (3D-view controls moved out of the panel: the urOMT overlay opacity
-        # slider now lives in the urOMT dialog; plane locators are always shown
+        # (3D-view controls moved out of the panel: the overlay opacity
+        # slider now lives in the overlay tools' dialogs; plane locators are always shown
         # in the "3D Cut Planes" view.)
 
         h.addWidget(panel)
@@ -2287,7 +1925,7 @@ class PyCerrViewer(QtWidgets.QMainWindow):
         """Unload the current planC and return the viewer to its empty state.
 
         Tool windows working on this planC (contouring, registration QA, DVH,
-        gamma, IMRTP, ROE, urOMT, 3D volume) are closed and every per-plan
+        gamma, IMRTP, ROE, add-on tools, 3D volume) are closed and every per-plan
         cache and overlay is dropped, so the next import starts a new planC
         instead of appending to this one. The planC object itself is not
         modified - the viewer only lets go of it - so a planC passed to
@@ -2321,13 +1959,13 @@ class PyCerrViewer(QtWidgets.QMainWindow):
                 pass
         self._toolWindows = []
         self.contourCtl = self.regCtl = None
-        self._uromtDialog = self._volume3dDialog = None
+        self._volume3dDialog = None
         self.scanDisplayDialog.hide()
 
         self.planC = None
         self.scanNum, self.doseNum = 0, -1
         self.doseInterp, self.doseMax = None, 0.0
-        self.uromtOverlay = self.dvfOverlay = None
+        self.resultOverlay = self.dvfOverlay = None
         self.beams = []
         for cache in (self.maskCache, self.overlayState, self.overlayCache,
                       self.overlayAxisRange, self.wlByScan, self.dispByScan, self.dispRangeByScan,
@@ -2335,9 +1973,9 @@ class PyCerrViewer(QtWidgets.QMainWindow):
                       self._slice2dCache, self._structSegCache,
                       self._upsampleCache):
             cache.clear()
-        for attr in ("scan3M", "_uromtEulIvlCache", "_uromtSurfFluxCache",
-                     "_dvfGridCache"):
+        for attr in ("scan3M", "_dvfGridCache"):
             self.__dict__.pop(attr, None)          # as before the first load
+        self.sceneCleared.emit()
         self._reset_axis_sel()
 
         for combo in (self.scanCombo, self.doseCombo):
@@ -3048,7 +2686,7 @@ class PyCerrViewer(QtWidgets.QMainWindow):
                        linewidths=self.isodoseWidth, zorder=2.5)
 
     def on_plane_opacity(self, val):
-        # opacity of the 3D urOMT result overlay (driven from the urOMT dialog)
+        # opacity of the 3D overlays (driven from the overlay tools' dialogs)
         """Slot: set the opacity of the slice planes in the 3D view.
 
         Args:
@@ -4074,7 +3712,7 @@ class PyCerrViewer(QtWidgets.QMainWindow):
             # Reuse persistent images via set_data (base scan, fused overlays
             # and the dose colorwash) instead of recreating them with imshow
             # every frame; clear only the rest. Explicit zorders keep the
-            # stacking (base 0 < overlays 0.1 < dose 0.2 < urOMT 0.3 <
+            # stacking (base 0 < overlays 0.1 < dose 0.2 < result overlay 0.3 <
             # live-contour fill 0.4) independent of artist creation order.
             useBase = regComp is None and baseIdx == self.scanNum
             scanIm = view._scanIm if getattr(view, "_scanIm", None) is not None \
@@ -4214,9 +3852,9 @@ class PyCerrViewer(QtWidgets.QMainWindow):
             else:
                 view._doseIm = None
 
-            # ---- urOMT result overlay (speed/flux/pathlines on the scan) ----
-            if getattr(self, "uromtOverlay", None) is not None:
-                self._draw_uromt_overlay(orient, ax, extent, hV, vV, slicer)
+            # ---- result overlay of an add-on tool ----
+            if getattr(self, "resultOverlay", None) is not None:
+                self._draw_result_overlay(orient, ax, extent, hV, vV, slicer)
 
             # ---- deformation vector field (registration QA) ----
             # Drawn from its own strided grid, so it brings its own axes and
@@ -4954,12 +4592,12 @@ class PyCerrViewer(QtWidgets.QMainWindow):
                             pickable=False, show_scalar_bar=False,
                             name="beams", render=False)
 
-        # ---- urOMT velocity / flux arrows + pathlines ----
-        if getattr(self, "uromtOverlay", None) is not None:
-            self._add_uromt_3d_vtk(pl)
+        # ---- result overlay of an add-on tool ----
+        if getattr(self, "resultOverlay", None) is not None:
+            self._add_overlay_3d_vtk(pl)
         # ---- deformation vector field (registration QA) ----
         if getattr(self, "dvfOverlay", None) is not None:
-            self._add_uromt_3d_vtk(pl, ov=self.dvfOverlay, prefix="dvf")
+            self._add_overlay_3d_vtk(pl, ov=self.dvfOverlay, prefix="dvf")
 
         # wire the plane-drag hooks once per widget
         if pl.pick_plane is None:
@@ -5212,10 +4850,10 @@ class PyCerrViewer(QtWidgets.QMainWindow):
                 p = np.asarray(poly, dtype=float)
                 ax.plot3D(p[:, 0], p[:, 1], p[:, 2], color=color, lw=1.0)
 
-        if getattr(self, "uromtOverlay", None) is not None:   # urOMT 3-D overlay
-            self._add_uromt_3d_mpl(ax)
+        if getattr(self, "resultOverlay", None) is not None:   # result 3-D overlay
+            self._add_overlay_3d_mpl(ax)
         if getattr(self, "dvfOverlay", None) is not None:     # DVF 3-D overlay
-            self._add_uromt_3d_mpl(ax, ov=self.dvfOverlay)
+            self._add_overlay_3d_mpl(ax, ov=self.dvfOverlay)
 
         ax.set_box_aspect((abs(x1 - x0) or 1, abs(y1 - y0) or 1,
                            abs(z1 - z0) or 1))
@@ -5364,26 +5002,31 @@ class PyCerrViewer(QtWidgets.QMainWindow):
         self.statusBar().showMessage(
             "ROE opened (shares this viewer's planC).")
 
-    def show_uromt_dialog(self):
-        """Open the urOMT (fluid transport) tool - runs the cerr.uromt pipeline
-        on the longitudinal scans in planC using a structure as the ROI."""
-        if self.planC is None or len(self.planC.scan) < 2:
-            _show_info(self, "urOMT",
-                       "urOMT needs at least two co-registered longitudinal "
-                       "scans (time points) in planC.")
-            return
-        if not self.planC.structure:
-            _show_info(self, "urOMT",
-                       "Load or draw an ROI structure first.")
-            return
-        dlg = UROMTDialog(self)
-        self._toolWindows.append(dlg)
-        self._uromtDialog = dlg           # so set_uromt_overlay updates its colorbar
-        dlg.show()
+    def add_tool_action(self, label, callback):
+        """Add an entry to the Tools menu (for add-on packages).
+
+        Args:
+            label (str): Menu text.
+            callback (callable): Called without arguments when the entry is chosen.
+
+        Returns:
+            QAction: The menu entry.
+        """
+        action = self.toolsMenu.addAction(label)
+        action.triggered.connect(lambda *_: callback())
+        return action
+
+    def add_tool_window(self, win):
+        """Track an add-on tool's window, so clear_scene closes it with the others.
+
+        Args:
+            win (QWidget): The tool window.
+        """
+        self._toolWindows.append(win)
 
     def show_3d_volume(self):
         """Open the true-3D volume-visualization tool (Tools menu): GPU volume
-        render of the scan with structure / dose / urOMT overlays, using the
+        render of the scan with structure / dose / result overlays, using the
         main viewer's transparency values."""
         if self.planC is None or not self.planC.scan:
             _show_info(self, "3D Visualization", "Load a scan first.")

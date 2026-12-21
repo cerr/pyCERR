@@ -7,7 +7,7 @@ setup(
   packages = ["cerr", "cerr.dataclasses", "cerr.contour", "cerr.radiomics",
               "cerr.utils", "cerr.dcm_export", "cerr.datasets",
               "cerr.registration", "cerr.viewer", "cerr.viewer.pycerr_gui",
-              "cerr.roe", "cerr.imrtp", "cerr.uromt", "cerr.mri_metrics",
+              "cerr.roe", "cerr.imrtp", "cerr.mri_metrics",
               "cerr.ai_models"],
   include_package_data = True,
   package_data = {'cerr.datasets': ['radiomics_settings/*.json',

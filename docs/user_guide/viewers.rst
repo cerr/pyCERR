@@ -5,7 +5,7 @@ pyCERR has two viewers that display the same ``planC``:
 
 * the **desktop viewer** (:mod:`cerr.viewer.pycerr_gui`), a Qt window with
   linked axial, sagittal and coronal views, a 3-D view, and tools for
-  contouring, DVH, registration QA, dose comparison, IMRTP, ROE and urOMT;
+  contouring, DVH, registration QA, dose comparison, IMRTP and ROE;
 * the **notebook viewer** (:mod:`cerr.viewer.pycerr_nbviewer`), three linked
   views inside Jupyter, JupyterLab, VS Code or Colab, with no Qt needed.
 
@@ -25,7 +25,7 @@ DVHs, and both can be driven from Python and save screenshots.
    * - Install
      - ``pip install "pycerr[viewer]"``
      - Included in ``pip install pycerr``
-   * - 3-D view, contouring, registration QA, IMRTP, ROE, urOMT
+   * - 3-D view, contouring, registration QA, IMRTP, ROE
      - Yes
      - No
    * - Edits come back to ``planC``
@@ -162,9 +162,10 @@ from Python (see `Scripting`_).
        be drawn in every view (:doc:`imrtp`).
    * - ROE
      - Radiotherapy outcome models (:doc:`roe`).
-   * - urOMT
-     - Tracer transport on longitudinal scans, shown as overlays here
-       (:doc:`uromt`).
+   * - Tools of add-on packages
+     - Installed packages can add entries here (:mod:`cerr.viewer.pycerr_gui.plugins`).
+       `urOMT <https://github.com/cerr/urOMT>`_ adds tracer transport on
+       longitudinal scans.
 
 Scripting
 ~~~~~~~~~
@@ -206,7 +207,7 @@ one also updates the controls on screen:
      - ``compute_dvh``, ``export_dvh``
    * - Overlays
      - ``start_reg_qa``, ``set_dvf_overlay`` (:doc:`registration_qa`),
-       ``set_uromt_overlay`` (:doc:`uromt`)
+       ``set_result_overlay``
    * - Plan
      - ``getPlanC``, ``setPlanC``, ``after_load``, ``refresh_views``
 

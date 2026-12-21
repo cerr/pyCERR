@@ -761,12 +761,6 @@ class StructureExportDialog(QtWidgets.QDialog):
                 _show_error(self, "Export error", str(e))
 
 
-# ---------------------------------------------------------------------------#
-#  urOMT tool: run the cerr.uromt fluid-transport pipeline (Part 1 + Part 2)
-#  on the longitudinal scans in planC, with a structure as the ROI. The
-#  optimization runs in a background thread so the GUI stays responsive.
-# ---------------------------------------------------------------------------#
-
 class RegQaDialog(QtWidgets.QDialog):
     def __init__(self, viewer):
         super().__init__(viewer)

@@ -39,7 +39,7 @@ app = QApplication.instance()
 | Layout | `set_layout('single' / 'two' / 'default' / 'columns' / 'grid')`, `set_orientation(winId, 'Axial' / 'Sagittal' / 'Coronal' / '3D')`, `set_lock_views(on)` |
 | Registration QA | `start_reg_qa(base, moving, mode, size, base_frac)`, `stop_reg_qa()` |
 | Deformation field | `set_dvf_overlay(deformNum, scanNum=None, resolution=None, structNum=None, surfFlag=False, subtractMedian=False, colorBy='length', ...)`, `clear_dvf_overlay()` |
-| urOMT | `set_uromt_overlay(index, view='speed' / 'rate' / 'peclet' / 'velocity' / 'flux' / 'pathlines', alpha=0.6, interval=0, subsample=1, lengthScale=1.0, colorBy='speed', pathColorBy='median', ...)` for `planC.urOMT[index]`, `clear_uromt_overlay()` |
+| Result overlay | `set_result_overlay(ov)`, `clear_result_overlay()`: maps, arrows or pathlines prepared by a tool, in the form `cerr.viewer.vector_overlay` describes |
 | Tools | `show_contour_dialog()`, `show_3d_volume()`, `show_dvh_dialog()`, `show_gamma_dialog()`, `show_consensus_dialog()`, `show_reg_dialog()`, `show_roe_gui()` |
 | DVH | `compute_dvh(doseNum, structNums, num_bins)`, `export_dvh(path, doseNum, structNums, num_bins)` |
 | Data | `import_dicom(path)`, `import_dicom_files(files)`, `load_path(path)` |

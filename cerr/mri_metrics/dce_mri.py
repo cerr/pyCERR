@@ -155,7 +155,7 @@ def getAcqTime(planC, timeKey, scanIdxV=None, returnBasis=False):
 
 def getScanOrder(planC, scanNumV=None, returnBasis=False):
     """Return the given scan indices (or all scans) ordered by acquisition
-    time. The basis for both the urOMT timepoint sequence and the GUI timepoint->scan-index mapping.
+    time. The basis for both the timepoint sequence of the urOMT package and the GUI timepoint->scan-index mapping.
 
     Args:
         planC (plan_container.planC): pyCERR's plan container object.

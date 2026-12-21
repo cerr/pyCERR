@@ -72,8 +72,6 @@ from cerr.viewer.pycerr_gui.colorbars import (RangeColorbarWidget,  # noqa: F401
 from cerr.viewer.pycerr_gui.main_window import PyCerrViewer  # noqa: F401
 from cerr.viewer.pycerr_gui.dialogs import (DvhDialog, ContourDialog,  # noqa: F401
     ScanDoseExportDialog, StructureExportDialog, RegQaDialog)
-from cerr.viewer.pycerr_gui.uromt_gui import (_UROMTWorker, UROMTDialog,  # noqa: F401
-    UROMTViewDialog)
 from cerr.viewer.pycerr_gui.volume3d import Volume3DDialog  # noqa: F401
 from cerr.viewer.pycerr_gui.app import (launch, show, capture, main,  # noqa: F401
     _get_app)
