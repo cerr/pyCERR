@@ -27,6 +27,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `cerr.viewer.vector_overlay`: the arrow, colourwash and pathline drawing that
   the deformation-field overlay uses, formerly in `cerr.uromt.viz`.
 
+### Changed
+
+- **`cerr.mri_metrics.dce_mri` no longer imports `matplotlib.pyplot` when it
+  is imported.** Only the plotting functions (`plotUptake`,
+  `getStartofUptakeFromMeanSignal`, `plotSampleFeatures`, `collectUserInput`)
+  load it, when called, so the features can be computed on a server without
+  choosing a matplotlib backend.
+- **`getScanOrder`, `buildConcDict` and `normalizeToBaseline` are a documented
+  public API.** urOMT builds on them; their parameters and return values stay
+  backward compatible (new parameters only as optional keywords at the end).
+  They are listed in `dce_mri.PUBLIC_API`, described in the DCE-MRI user guide,
+  and `tests/test_dce_mri_api.py` pins their signatures.
+- **NIfTI voxel order is documented.** `loadNiiScan`, `loadNrrdScan`,
+  `Scan.saveNii` and a new "NIfTI voxel order" section of the planC user guide
+  explain that the default `direction='LPS'` reorders the voxels but not their
+  physical positions, that a NIfTI file does not record the patient position or
+  the DICOM voxel order, and that `direction=''` gives back exactly the array of
+  a scan pyCERR wrote, e.g. a feet-first scan, which LPS would return with its
+  columns and slice order reversed. A test checks this round trip.
+
 ### Fixed
 
 - **The deformation-field overlay works without napari.** The desktop viewer
