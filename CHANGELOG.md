@@ -40,12 +40,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   They are listed in `dce_mri.PUBLIC_API`, described in the DCE-MRI user guide,
   and `tests/test_dce_mri_api.py` pins their signatures.
 - **NIfTI voxel order is documented.** `loadNiiScan`, `loadNrrdScan`,
-  `Scan.saveNii` and a new "NIfTI voxel order" section of the planC user guide
-  explain that the default `direction='LPS'` reorders the voxels but not their
-  physical positions, that a NIfTI file does not record the patient position or
-  the DICOM voxel order, and that `direction=''` gives back exactly the array of
-  a scan pyCERR wrote, e.g. a feet-first scan, which LPS would return with its
-  columns and slice order reversed. A test checks this round trip.
+  `Scan.saveNii`, `Scan.getScanOrientation` and a new "NIfTI voxel order"
+  section of the planC user guide explain that the default `direction='LPS'`
+  reorders the voxels but not their physical positions, and that a NIfTI file
+  does not record the patient position or the DICOM voxel order. To load a NIfTI
+  scan in the same voxel order as one loaded from DICOM (e.g. a feet-first scan,
+  which LPS would return with its columns and slice order reversed), pass
+  `direction=planC.scan[i].getScanOrientation()`; `direction=''` keeps the
+  file's own order, e.g. for files pyCERR wrote. Tests check both.
+- **Radiomics in-plane resampling works with SimpleITK 2.6.** `imgResample3D`
+  (used by `preProcessForRadiomics` for 2D/in-plane interpolation) passed a
+  stray tuple as `GetImageFromArray`'s `isVector` argument. SimpleITK 2.5
+  ignored it for 2D slices; 2.6 honours it and returns each slice as
+  `(rows, cols, 1)`, so radiomics with in-plane resampling failed with "could not
+  broadcast input array". Results are unchanged: identical to before on
+  SimpleITK 2.5.8 and 2.6.0.
+- **`Scan.getScanOrientation` works on single-slice scans.** It compared the
+  positions of the first two slices to find the slice direction and failed with
+  an `IndexError` when there was only one; a single slice has no slice order, so
+  it now returns SimpleITK's orientation code.
 
 ### Fixed
 

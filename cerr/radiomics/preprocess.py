@@ -282,7 +282,7 @@ def imgResample3D(img3M, xValsV, yValsV, zValsV, xResampleV, yResampleV, zResamp
             resampledImgSizeV = len(yResampleV),len(xResampleV),len(zResampleV)
             resampledImg3M = np.zeros(resampledImgSizeV)
             for slc in range(inputImgSizeV[2]):
-                sitk_img = sitk.GetImageFromArray(img3M[:,:,slc], (2, 0, 1))  # y,x order
+                sitk_img = sitk.GetImageFromArray(img3M[:,:,slc])  # y,x order
 
                 # Set origin, direction, and spacing
                 sitk_img.SetDirection((1, 0, 0, 1))
