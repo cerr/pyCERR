@@ -271,6 +271,36 @@ shows the plots one after another and records the frame you enter for each in
 
    dce.batchSelectStartOfUptake(cohortDir, saveDir, strName='GTV')
 
+Building on these functions
+---------------------------
+
+Three functions are a stable interface for other packages. The
+`urOMT <https://github.com/cerr/urOMT>`_ package uses them to prepare its input:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Function
+     - What it does
+   * - :func:`~cerr.mri_metrics.dce_mri.getScanOrder`
+     - Scan indices in acquisition order, optionally with the field the order
+       came from.
+   * - :func:`~cerr.mri_metrics.dce_mri.buildConcDict`
+     - The parameters for converting signal to concentration (T10, r1, TR and
+       flip angle), reading TR and flip angle from ``scanInfo`` unless given.
+   * - :func:`~cerr.mri_metrics.dce_mri.normalizeToBaseline`
+     - The ROI's curves normalised to the baseline, as RSE or concentration,
+       with the uptake times, baseline and start of uptake.
+
+Their parameters and return values stay backward compatible between pyCERR
+releases: new parameters are added only as optional keywords at the end. The
+names are listed in ``dce_mri.PUBLIC_API``, and a test checks the signatures.
+
+Importing :mod:`cerr.mri_metrics.dce_mri` does not import
+``matplotlib.pyplot``; only the plotting functions do, when called. So the
+features can be computed on a server without choosing a matplotlib backend.
+
 API reference
 -------------
 

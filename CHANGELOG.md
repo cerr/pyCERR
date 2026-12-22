@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.2] - 2026-12-22
+
 ### Removed
 
 - **urOMT moved to its own package**, [urOMT](https://github.com/cerr/urOMT),
@@ -48,6 +50,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which LPS would return with its columns and slice order reversed), pass
   `direction=planC.scan[i].getScanOrientation()`; `direction=''` keeps the
   file's own order, e.g. for files pyCERR wrote. Tests check both.
+
+### Fixed
+
+- **The deformation-field overlay works without napari.** The desktop viewer
+  imports `cerr.viewer.vector_overlay` as `from cerr.viewer import
+  vector_overlay`; the package's lazy napari proxy answered that name by
+  importing napari, so without the optional napari extra the overlay failed.
+  `vector_overlay` is now listed as a submodule, and the test that guards the
+  proxy reads the submodules from disk so a new module cannot be missed again.
 - **The `viewer` extra no longer installs PyQt5 5.15.12.** On Linux that
   release crashes with a segmentation fault as soon as a `QApplication` is
   created, on any Qt platform (X11, offscreen, minimal), so the desktop viewer
@@ -65,15 +76,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   positions of the first two slices to find the slice direction and failed with
   an `IndexError` when there was only one; a single slice has no slice order, so
   it now returns SimpleITK's orientation code.
-
-### Fixed
-
-- **The deformation-field overlay works without napari.** The desktop viewer
-  imports `cerr.viewer.vector_overlay` as `from cerr.viewer import
-  vector_overlay`; the package's lazy napari proxy answered that name by
-  importing napari, so without the optional napari extra the overlay failed.
-  `vector_overlay` is now listed as a submodule, and the test that guards the
-  proxy reads the submodules from disk so a new module cannot be missed again.
 
 ## [2.6.1] - 2026-12-16
 

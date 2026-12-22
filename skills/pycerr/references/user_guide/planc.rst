@@ -106,6 +106,54 @@ That is how two studies of one patient end up in the same ``planC``:
    planC = pc.loadDcmDir('/data/pt1/planning_ct')
    planC = pc.loadDcmDir('/data/pt1/followup_mr', initplanC=planC)
 
+NIfTI voxel order
+~~~~~~~~~~~~~~~~~
+
+:func:`~cerr.plan_container.loadNiiScan` and
+:func:`~cerr.plan_container.loadNrrdScan` reorder the voxels to LPS by default
+(``direction='LPS'``): rows run from the patient's anterior to posterior and
+columns from right to left, as in a head-first axial DICOM series. This puts
+every NIfTI scan the right way up in the viewers, whatever order the file was
+written in; most tools (nibabel, FSL, ANTs) write RAS.
+
+Only the order of the voxels in ``scanArray`` changes. Each voxel keeps its
+physical position, and NIfTI structures and doses are resampled onto the scan
+in physical space, so they line up with it either way.
+
+A NIfTI file does not record the patient position (HFS, FFS, ...) or the voxel
+order of the DICOM it came from, so for a NIfTI file on its own LPS is the
+sensible default. But a feet-first scan, whose DICOM orientation is
+``[-1, 0, 0, 0, 1, 0]``, then comes back from NIfTI with its columns and its
+slice order reversed compared with the same series loaded with
+:func:`~cerr.plan_container.loadDcmDir` (pyCERR orders slices along the slice
+normal, which flips with the row direction): same geometry, different array,
+and the scan shows mirrored in the viewers.
+
+To make a NIfTI scan consistent with one loaded from DICOM, pass the DICOM
+scan's orientation as ``direction``.
+:meth:`Scan.getScanOrientation <cerr.dataclasses.scan.Scan.getScanOrientation>`
+returns it as a three-letter code, e.g. ``'LPI'`` for a head-first supine
+series or ``'RPS'`` for a feet-first one. This works whatever voxel order the
+NIfTI file was written in:
+
+.. code-block:: python
+
+   planC = pc.loadDcmDir('/data/pt1/ffs_ct')
+   direction = planC.scan[0].getScanOrientation()        # 'RPS' for this FFS scan
+
+   # e.g. the same scan after processing in another tool, saved as RAS NIfTI
+   planC = pc.loadNiiScan('/data/pt1/ffs_ct_processed.nii.gz', 'CT SCAN',
+                          direction=direction, initplanC=planC)
+   # planC.scan[1].scanArray is in the same voxel order as planC.scan[0].scanArray
+
+This also works for a single-slice scan, such as a localizer.
+
+Pass ``direction=''`` to keep the voxel order stored in the file, e.g. for a
+file written by :meth:`Scan.saveNii <cerr.dataclasses.scan.Scan.saveNii>` or
+whenever the array must match another grid voxel for voxel. Files written by
+other tools keep their own order with ``direction=''``; RAS files then show
+axial slices rotated by 180 degrees in the viewers.
+
 Scans
 -----
 
