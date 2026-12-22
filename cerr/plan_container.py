@@ -980,16 +980,19 @@ def loadNiiScan(nii_file_name, imageType ="CT SCAN", direction='LPS', initplanC=
                          orientation as head-first axial DICOM scans (imageOrientationPatient
                          [1,0,0,0,1,0]), so they display the right way up in the viewers whatever
                          voxel order the file was written in (most tools write RAS).
-                         Pass '' or None to keep the voxel order stored in the file. Do this to
-                         reproduce the DICOM voxel order of a file written by pyCERR
-                         (``Scan.saveNii``), for example of a feet-first (FFS) scan, whose DICOM
-                         orientation is [-1,0,0,0,1,0] and whose columns and slice order 'LPS'
-                         would reverse;
-                         or when the scan array must match another grid voxel-for-voxel.
-                         A NIfTI file does not record the patient position or the original DICOM
-                         voxel order, so neither choice recovers it for files written by other
-                         tools. Either way the physical (patient) coordinates of each voxel are
-                         unchanged, and structures and doses loaded onto the scan line up with it.
+                         A NIfTI file does not record the patient position (HFS, FFS, ...) or
+                         the voxel order of the DICOM it came from, so for a NIfTI file on its
+                         own 'LPS' is the sensible default. When the same scan, or one in the
+                         same orientation, is also loaded from DICOM, pass that scan's
+                         orientation to get the DICOM voxel order back, whatever order the file
+                         was written in, e.g. ``direction=planC.scan[0].getScanOrientation()``
+                         ('RPS' for a feet-first scan; see the planC user guide). Without it, a feet-first scan (DICOM orientation [-1,0,0,0,1,0]) comes
+                         back with its columns and slice order reversed relative to DICOM.
+                         Pass '' or None to keep the voxel order stored in the file, e.g. for a
+                         file written by ``Scan.saveNii`` or when the array must match another
+                         grid voxel-for-voxel. Whatever is chosen, the physical (patient)
+                         coordinates of each voxel are unchanged, and structures and doses
+                         loaded onto the scan line up with it.
         initplanC (cerr.plan_container.PlanC): optional, pyCERR's plan container object to append the scan
 
     Returns:
