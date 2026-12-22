@@ -91,10 +91,31 @@ def test_viewer_getattr_defers_submodules():
     (Regression guard; note `from ... import` is what triggers the probe, not
     importlib.import_module of the full dotted path.)
     """
+    import os
     import cerr.viewer as viewer
-    for sub in ('pycerr_napari', 'pycerr_gui', 'pycerr_nbviewer', 'cerr_colormaps'):
+    folder = os.path.dirname(viewer.__file__)
+    subs = {os.path.splitext(n)[0] for n in os.listdir(folder)
+            if (n.endswith('.py') and n != '__init__.py')
+            or os.path.isfile(os.path.join(folder, n, '__init__.py'))}
+    assert {'pycerr_napari', 'pycerr_gui', 'pycerr_nbviewer', 'vector_overlay'} <= subs
+    for sub in sorted(subs):
         with pytest.raises(AttributeError):
             viewer.__getattr__(sub)
+
+
+def test_vector_overlay_imports_without_napari():
+    """The desktop viewer's DVF overlay does `from cerr.viewer import vector_overlay`.
+
+    napari is optional, so that import must not go through the lazy napari proxy.
+    """
+    import subprocess, sys
+    code = ("import sys\n"
+            "sys.modules['napari'] = None        # make every napari import fail\n"
+            "from cerr.viewer import vector_overlay\n"
+            "assert vector_overlay.__name__ == 'cerr.viewer.vector_overlay'\n"
+            "assert 'cerr.viewer.pycerr_napari' not in sys.modules\n")
+    res = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
 
 
 def test_import_roe_without_gui():

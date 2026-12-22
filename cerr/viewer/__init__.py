@@ -17,8 +17,10 @@ import importlib
 # guard, `from cerr.viewer import pycerr_nbviewer` makes the import system probe
 # ``hasattr(cerr.viewer, 'pycerr_nbviewer')``, which calls __getattr__, which
 # would try to import pycerr_napari and recurse infinitely.
+# Every module and sub-package of cerr.viewer must be listed here.
 _SUBMODULES = frozenset(
-    {"pycerr_napari", "pycerr_gui", "pycerr_nbviewer", "cerr_colormaps"})
+    {"pycerr_napari", "pycerr_gui", "pycerr_nbviewer", "cerr_colormaps",
+     "vector_overlay"})
 
 
 def __getattr__(name):

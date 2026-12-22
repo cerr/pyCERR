@@ -27,6 +27,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `cerr.viewer.vector_overlay`: the arrow, colourwash and pathline drawing that
   the deformation-field overlay uses, formerly in `cerr.uromt.viz`.
 
+### Fixed
+
+- **The deformation-field overlay works without napari.** The desktop viewer
+  imports `cerr.viewer.vector_overlay` as `from cerr.viewer import
+  vector_overlay`; the package's lazy napari proxy answered that name by
+  importing napari, so without the optional napari extra the overlay failed.
+  `vector_overlay` is now listed as a submodule, and the test that guards the
+  proxy reads the submodules from disk so a new module cannot be missed again.
+
 ## [2.6.1] - 2026-12-16
 
 ### Added
