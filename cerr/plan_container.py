@@ -977,11 +977,19 @@ def loadNiiScan(nii_file_name, imageType ="CT SCAN", direction='LPS', initplanC=
                          to (axes are permuted/flipped, no interpolation), as a 3-letter DICOM orientation code passed to SimpleITK's
                          DICOMOrient, e.g. 'LPS', 'RAS'. Patient positions such as 'HFS' are
                          not valid. Defaults to 'LPS', which gives NIfTI scans the same row/column
-                         orientation as typical axial DICOM scans (imageOrientationPatient
-                         [1,0,0,0,1,0]), so they display the right way up in the viewers.
-                         Pass '' or None to keep the voxel order stored in the file, e.g. when
-                         the scan array must match another grid voxel-for-voxel. Either way the
-                         physical (patient) coordinates of each voxel are unchanged.
+                         orientation as head-first axial DICOM scans (imageOrientationPatient
+                         [1,0,0,0,1,0]), so they display the right way up in the viewers whatever
+                         voxel order the file was written in (most tools write RAS).
+                         Pass '' or None to keep the voxel order stored in the file. Do this to
+                         reproduce the DICOM voxel order of a file written by pyCERR
+                         (``Scan.saveNii``), for example of a feet-first (FFS) scan, whose DICOM
+                         orientation is [-1,0,0,0,1,0] and whose columns and slice order 'LPS'
+                         would reverse;
+                         or when the scan array must match another grid voxel-for-voxel.
+                         A NIfTI file does not record the patient position or the original DICOM
+                         voxel order, so neither choice recovers it for files written by other
+                         tools. Either way the physical (patient) coordinates of each voxel are
+                         unchanged, and structures and doses loaded onto the scan line up with it.
         initplanC (cerr.plan_container.PlanC): optional, pyCERR's plan container object to append the scan
 
     Returns:
@@ -1111,7 +1119,8 @@ def loadNrrdScan(nrrd_file_name, imageType ="CT SCAN", direction='LPS', initplan
         imageType (str): type of scan. e.g. 'CT SCAN', 'MR SCAN', 'PT SCAN'
         direction (str or None): optional, the orientation to reorder the scan's voxels to,
                          as a 3-letter DICOM orientation code, e.g. 'LPS' (default), 'RAS'.
-                         Pass '' or None to keep the voxel order stored in the file.
+                         Pass '' or None to keep the voxel order stored in the file (see
+                         :func:`loadNiiScan` for when to do this).
         initplanC (cerr.plan_container.PlanC): optional, pyCERR's plan container object to append the scan
 
     Returns:

@@ -149,6 +149,11 @@ class Scan:
     def saveNii(self, niiFileName):
         """ Routine to save pyCERR Scan object to NifTi file
 
+        The file keeps the scan's voxel order and orientation, e.g. that of the DICOM
+        series it was loaded from. To get the same array back, load it with
+        ``loadNiiScan(niiFileName, direction='')``; the default ``direction='LPS'``
+        reorders the voxels (physical positions stay the same).
+
         Args:
             niiFileName (str): File name including the full path to save the pyCERR scan object to NifTi file.
 

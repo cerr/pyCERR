@@ -133,3 +133,66 @@ def test_4d_label_map_aligned_with_lps_scan(tmp_path):
     assert ref3M.sum() > 0
     np.testing.assert_array_equal(rs.getStrMask(1, planC), ref3M)
     np.testing.assert_array_equal(rs.getStrMask(2, planC), ref3M)
+
+
+def _write_ffs_dicom(folder):
+    """A small feet-first CT: rows run toward the patient's right (orientation [-1,0,0,0,1,0])."""
+    import pydicom
+    from pydicom.dataset import Dataset, FileMetaDataset
+    from pydicom.uid import CTImageStorage, ExplicitVRLittleEndian, generate_uid
+    rows, cols, nSlc = 6, 5, 3
+    study, series, frame = generate_uid(), generate_uid(), generate_uid()
+    for k in range(nSlc):
+        ds = Dataset()
+        ds.file_meta = FileMetaDataset()
+        ds.file_meta.MediaStorageSOPClassUID = CTImageStorage
+        ds.file_meta.MediaStorageSOPInstanceUID = generate_uid()
+        ds.file_meta.TransferSyntaxUID = ExplicitVRLittleEndian
+        ds.SOPClassUID, ds.SOPInstanceUID = CTImageStorage, ds.file_meta.MediaStorageSOPInstanceUID
+        ds.PatientID = ds.PatientName = "P001"
+        ds.StudyDate = ds.SeriesDate = "20200101"
+        ds.StudyTime = ds.SeriesTime = "120000"
+        ds.Modality, ds.Manufacturer = "CT", "synthetic"
+        ds.StudyInstanceUID, ds.SeriesInstanceUID, ds.FrameOfReferenceUID = study, series, frame
+        ds.InstanceNumber, ds.PatientPosition = k + 1, "FFS"
+        ds.ImageOrientationPatient = [-1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+        ds.ImagePositionPatient = [5.0, -6.0, -2.0 * k]
+        ds.PixelSpacing, ds.SliceThickness = [1.0, 1.0], 2.0
+        ds.Rows, ds.Columns = rows, cols
+        ds.SamplesPerPixel, ds.PhotometricInterpretation = 1, "MONOCHROME2"
+        ds.BitsAllocated, ds.BitsStored, ds.HighBit, ds.PixelRepresentation = 16, 16, 15, 0
+        ds.RescaleIntercept, ds.RescaleSlope = -1024, 1
+        ds.PixelData = (np.arange(rows * cols, dtype="<u2").reshape(rows, cols) + 1000 + 100 * k).tobytes()
+        try:
+            ds.save_as(os.path.join(folder, f"slice{k}.dcm"), enforce_file_format=True)  # pydicom >= 3
+        except TypeError:
+            ds.is_little_endian, ds.is_implicit_VR = True, False
+            ds.save_as(os.path.join(folder, f"slice{k}.dcm"), write_like_original=False)
+
+
+def test_ffs_round_trip_keeps_dicom_voxel_order_with_empty_direction(tmp_path):
+    """As documented in loadNiiScan and the planC user guide: a feet-first scan written by
+    Scan.saveNii comes back voxel-for-voxel with direction='', and with its columns and its
+    slice order reversed (same physical positions) with the default 'LPS'. The slice order
+    follows the slice normal, row x column, which flips with the row direction."""
+    dcmDir = tmp_path / "dcm"
+    dcmDir.mkdir()
+    _write_ffs_dicom(str(dcmDir))
+    dcmC = pc.loadDcmDir(str(dcmDir))
+    dcmScan = dcmC.scan[0]
+    assert np.allclose(dcmScan.scanInfo[0].imageOrientationPatient, [-1, 0, 0, 0, 1, 0])
+    niiFile = str(tmp_path / "ffs.nii.gz")
+    dcmScan.saveNii(niiFile)
+
+    kept = pc.loadNiiScan(niiFile, 'CT SCAN', direction='').scan[0]
+    assert np.array_equal(kept.scanArray, dcmScan.scanArray)
+    assert np.allclose(kept.scanInfo[0].imageOrientationPatient, [-1, 0, 0, 0, 1, 0])
+
+    lps = pc.loadNiiScan(niiFile, 'CT SCAN').scan[0]
+    assert np.allclose(lps.scanInfo[0].imageOrientationPatient, LPS_ORI)
+    assert np.array_equal(lps.scanArray, dcmScan.scanArray[:, ::-1, ::-1])  # columns and slices reversed
+    # Same physical positions: LPS voxel (row 0, last column, last slice) is DICOM's (row 0, column 0, slice 0).
+    nRow, nCol, nSlc = lps.scanArray.shape
+    pLps = lps.getSitkImage().TransformIndexToPhysicalPoint((nCol - 1, 0, nSlc - 1))
+    pDcm = dcmScan.getSitkImage().TransformIndexToPhysicalPoint((0, 0, 0))
+    assert np.allclose(pLps, pDcm)
