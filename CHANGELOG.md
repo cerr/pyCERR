@@ -48,6 +48,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which LPS would return with its columns and slice order reversed), pass
   `direction=planC.scan[i].getScanOrientation()`; `direction=''` keeps the
   file's own order, e.g. for files pyCERR wrote. Tests check both.
+- **The `viewer` extra no longer installs PyQt5 5.15.12.** On Linux that
+  release crashes with a segmentation fault as soon as a `QApplication` is
+  created, on any Qt platform (X11, offscreen, minimal), so the desktop viewer
+  could not start; Python 3.10 and newer picked it up (3.9 cannot install it).
+  The `viewer` extra and `requirements.txt` now exclude 5.15.12 only, so a fixed
+  later release is still used.
 - **Radiomics in-plane resampling works with SimpleITK 2.6.** `imgResample3D`
   (used by `preProcessForRadiomics` for 2D/in-plane interpolation) passed a
   stray tuple as `GetImageFromArray`'s `isVector` argument. SimpleITK 2.5

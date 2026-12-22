@@ -13,7 +13,8 @@ shapely
 ipywidgets
 napari[all]
 qtpy
-PyQt5
+# PyQt5 5.15.12's Linux wheels crash (segmentation fault) when creating a QApplication.
+PyQt5 != 5.15.12
 pyvista
 pyvistaqt
 surface-distance
