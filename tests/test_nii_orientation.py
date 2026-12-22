@@ -135,12 +135,12 @@ def test_4d_label_map_aligned_with_lps_scan(tmp_path):
     np.testing.assert_array_equal(rs.getStrMask(2, planC), ref3M)
 
 
-def _write_ffs_dicom(folder):
+def _write_ffs_dicom(folder, nSlc=3):
     """A small feet-first CT: rows run toward the patient's right (orientation [-1,0,0,0,1,0])."""
     import pydicom
     from pydicom.dataset import Dataset, FileMetaDataset
     from pydicom.uid import CTImageStorage, ExplicitVRLittleEndian, generate_uid
-    rows, cols, nSlc = 6, 5, 3
+    rows, cols = 6, 5
     study, series, frame = generate_uid(), generate_uid(), generate_uid()
     for k in range(nSlc):
         ds = Dataset()
@@ -196,3 +196,44 @@ def test_ffs_round_trip_keeps_dicom_voxel_order_with_empty_direction(tmp_path):
     pLps = lps.getSitkImage().TransformIndexToPhysicalPoint((nCol - 1, 0, nSlc - 1))
     pDcm = dcmScan.getSitkImage().TransformIndexToPhysicalPoint((0, 0, 0))
     assert np.allclose(pLps, pDcm)
+
+
+def test_nifti_follows_a_dicom_scan_given_its_orientation(tmp_path):
+    """As documented in the planC user guide: passing a DICOM scan's getScanOrientation() as
+    direction loads a NIfTI file in that scan's voxel order, whatever order the file was written
+    in (here RAS and LPS, as other tools write them)."""
+    dcmDir = tmp_path / "dcm"
+    dcmDir.mkdir()
+    _write_ffs_dicom(str(dcmDir))
+    planC = pc.loadDcmDir(str(dcmDir))
+    dcmScan = planC.scan[0]
+    direction = dcmScan.getScanOrientation()
+    assert direction[:2] == "RP"                    # feet-first: rows toward patient right
+    for written in ("RAS", "LPS"):
+        niiFile = str(tmp_path / f"ffs_{written}.nii.gz")
+        sitk.WriteImage(sitk.DICOMOrient(dcmScan.getSitkImage(), written), niiFile)
+        planC = pc.loadNiiScan(niiFile, 'CT SCAN', direction=direction, initplanC=planC)
+        niiScan = planC.scan[-1]
+        assert np.array_equal(niiScan.scanArray, dcmScan.scanArray), written
+        assert np.allclose(niiScan.scanInfo[0].imageOrientationPatient,
+                           dcmScan.scanInfo[0].imageOrientationPatient), written
+        assert np.allclose([si.zValue for si in niiScan.scanInfo],
+                           [si.zValue for si in dcmScan.scanInfo]), written
+
+
+def test_get_scan_orientation_of_a_single_slice(tmp_path):
+    """A single slice has no slice order; getScanOrientation still returns a code, and loading a
+    NIfTI file with it gives the DICOM rows and columns."""
+    dcmDir = tmp_path / "dcm"
+    dcmDir.mkdir()
+    _write_ffs_dicom(str(dcmDir), nSlc=1)
+    planC = pc.loadDcmDir(str(dcmDir))
+    dcmScan = planC.scan[0]
+    assert len(dcmScan.scanInfo) == 1
+    direction = dcmScan.getScanOrientation()
+    assert len(direction) == 3 and direction[:2] == "RP"
+    niiFile = str(tmp_path / "single_RAS.nii.gz")
+    sitk.WriteImage(sitk.DICOMOrient(dcmScan.getSitkImage(), "RAS"), niiFile)
+    niiScan = pc.loadNiiScan(niiFile, 'CT SCAN', direction=direction).scan[0]
+    assert np.array_equal(niiScan.scanArray, dcmScan.scanArray)
+    assert np.allclose(niiScan.scanInfo[0].imageOrientationPatient, dcmScan.scanInfo[0].imageOrientationPatient)

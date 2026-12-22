@@ -151,8 +151,10 @@ class Scan:
 
         The file keeps the scan's voxel order and orientation, e.g. that of the DICOM
         series it was loaded from. To get the same array back, load it with
-        ``loadNiiScan(niiFileName, direction='')``; the default ``direction='LPS'``
-        reorders the voxels (physical positions stay the same).
+        ``loadNiiScan(niiFileName, direction='')`` or
+        ``loadNiiScan(niiFileName, direction=scan.getScanOrientation())``; the
+        default ``direction='LPS'`` reorders the voxels (physical positions stay
+        the same).
 
         Args:
             niiFileName (str): File name including the full path to save the pyCERR scan object to NifTi file.
@@ -307,10 +309,18 @@ class Scan:
 
 
     def getScanOrientation(self):
-        """ Routine to get orientation of sacn w.r.t. patient.
+        """ Routine to get orientation of scan w.r.t. patient.
+
+        Pass the result as ``direction`` to :func:`cerr.plan_container.loadNiiScan` to
+        load a NIfTI file in the same voxel order as this scan, e.g. a scan loaded from
+        DICOM: ``loadNiiScan(niiFile, direction=planC.scan[0].getScanOrientation())``.
+        The slice letter comes from the order of the first two slices; a single-slice
+        scan has no slice order and gets SimpleITK's letter.
 
         Returns:
-            str: 3-character String representing the orientation of Scans's row, column and slice.
+            str: 3-character String representing the orientation of Scans's row, column and slice
+            (the slice letter follows pyCERR's slice order), e.g. 'LPI' for a head-first supine axial
+            scan or 'RPS' for a feet-first one.
 
         """
 
@@ -330,6 +340,9 @@ class Scan:
         # itk_direction = dir_cosine_mat.reshape(9, order="C")
         itk_direction = getITKDirection(self)
         itk_orient_str = sitk.DICOMOrientImageFilter_GetOrientationFromDirectionCosines(itk_direction)
+        if len(self.scanInfo) < 2:
+            # One slice: there is no slice order to follow, so either slice letter is right.
+            return itk_orient_str
         zDiff = np.matmul(slice_normal, self.scanInfo[1].imagePositionPatient) - np.matmul(slice_normal, self.scanInfo[0].imagePositionPatient)
         ippDiffV = self.scanInfo[1].imagePositionPatient - self.scanInfo[0].imagePositionPatient
         if np.all(np.sign(zDiff) < 0):
