@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`lungTCP` never returned**: the EQD2 loop did not advance time or update
+  EQD2, so the call ran forever.
+- **`getTreatmentSchedule`** always returned three full weeks for `weekday`
+  schedules, whatever the number of fractions, so `lungBED` left out the
+  repopulation term for e.g. 30 x 2 Gy (72.0 instead of 64.1 Gy). The
+  `primershotopt` schedule returned only the first treatment day.
+
 ## [2.6.2] - 2026-12-22
 
 ### Removed
