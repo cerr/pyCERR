@@ -845,7 +845,33 @@ def lungTCP(paramDict, doseBinsV, volHistV):
                 cellDist[3] = compSize[1] * (1 - iRatio)
                 cellDist[4] += iEx * iRatio
                 cellDist[5] += iEx * (1 - iRatio)
+            else:
+                if cellDist[4] + cellDist[5] > 0:
+                    if cellDist[4] + cellDist[5] > compSize[1] - (cellDist[2] + cellDist[3]):
+                        iDef = compSize[1] - (cellDist[2] + cellDist[3])
+                        hRatio = cellDist[4] / (cellDist[4] + cellDist[5])
+                        cellDist[2] += iDef * hRatio
+                        cellDist[3] += iDef * (1 - hRatio)
+                        cellDist[4] -= iDef * hRatio
+                        cellDist[5] -= iDef * (1 - hRatio)
+                    else:
+                        cellDist[2] += cellDist[4]
+                        cellDist[3] += cellDist[5]
+                        cellDist[4] = 0
+                        cellDist[5] = 0
 
+            # step
+            t += deltaT
+            cumCellDist.append(cellDist.copy())
+
+            sEqd2Pre = sEqd2
+            eqd2Pre = eqd2
+            sEqd2 = cellDist[0] + cellDist[2] + cellDist[4]
+            eqd2 = j * dEqd2
+            # --- End EQD2 loop ---
+
+        # Interpolate between the last two steps to match the SBRT survival
+        eqd2 = eqd2Pre + (eqd2 - eqd2Pre) / (sEqd2Pre - sEqd2) * (sEqd2Pre - sSbrt)
 
     # Compute TCP
     TCP = TCPUpperBound / (1 + (TD50 / eqd2) ** (4 * gamma50))
@@ -868,9 +894,9 @@ def getTreatmentSchedule(nFrx, scheduleType):
 
     if scheduleType.lower() == 'weekday':
         # Fraction every weekday with weekend breaks
-        nWeeks = np.floor(nFrx/5)
+        nWeeks = int(nFrx // 5)
         treatmentDays = np.array([])
-        for week in range(3):
+        for week in range(nWeeks):
             treatmentDays = np.append(treatmentDays, 7 * week + np.arange(1, 6))
 
         remDays = nFrx % 5
@@ -893,7 +919,7 @@ def getTreatmentSchedule(nFrx, scheduleType):
                    [1, 13, 14, 15, 16]]
         matchIdxV = frxV.index(nFrx)
         treatmentDays = optList[matchIdxV]
-        treatmentDays = np.array(treatmentDays[0])
+        treatmentDays = np.array(treatmentDays)
 
     else:
         raise ValueError('Invalid scheduleType ' + scheduleType)
