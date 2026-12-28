@@ -357,3 +357,49 @@ def test_lkb_from_supplied_geud():
     np.testing.assert_allclose(atD50, 0.5, atol=1e-12)
     assert dosimetric_models.runFromPredictors(name, {'Rectum gEUD': d50 + 10}) > atD50
     assert dosimetric_models.runFromPredictors(name, {'Rectum gEUD': d50 - 10}) < atD50
+
+
+def test_weekday_treatment_schedule():
+    """One fraction per weekday, for any number of fractions."""
+    for nFrx in range(1, 41):
+        daysV = dosimetric_models.getTreatmentSchedule(nFrx, 'weekday')
+        weekdaysV = [day for day in range(1, 100) if (day - 1) % 7 < 5]
+        np.testing.assert_array_equal(daysV, weekdaysV[:nFrx])
+
+
+def test_primershotopt_treatment_schedule():
+    """The full list of treatment days is returned, not only the first day."""
+    daysV = dosimetric_models.getTreatmentSchedule(5, 'primershotopt')
+    np.testing.assert_array_equal(daysV, [1, 13, 14, 15, 16])
+
+
+def test_lung_bed_with_weekday_schedule():
+    """30 x 2 Gy ends on day 40, so 12 days of repopulation after Tk = 28 days
+    are subtracted from 60 * (1 + 2 / 10) = 72 Gy."""
+    params = {'Tk': {'val': 28}, 'Tp': {'val': 3}, 'alpha': {'val': 0.35},
+              'abRatio': {'val': 10}, 'frxSize': {'val': 2}, 'numFractions': {'val': 30},
+              'treatmentDays': {'val': 'getTreatmentSchedule',
+                                'params': {'scheduleType': 'weekday'}}}
+    bed = dosimetric_models.lungBED(params, None, None)
+    np.testing.assert_allclose(bed, 72 - np.log(2) * 12 / (0.35 * 3))
+
+
+def _lung_tcp(frxSize, numFractions):
+    params = {'TD50': {'val': 62.1}, 'gamma50': {'val': 1.5}, 'TCPlimit': {'val': 0.95},
+              'frxSize': {'val': frxSize}, 'numFractions': {'val': numFractions},
+              'treatmentSchedule': {'val': 'getTreatmentSchedule'}}
+    return dosimetric_models.lungTCP(params, None, None)
+
+
+def test_lung_tcp_conventional_fractionation():
+    """For 2 Gy weekday fractions EQD2 is the physical dose."""
+    for numFractions in (20, 30, 35):
+        expected = 0.95 / (1 + (62.1 / (2 * numFractions)) ** 6)
+        np.testing.assert_allclose(_lung_tcp(2, numFractions), expected, rtol=1e-6)
+
+
+def test_lung_tcp_hypofractionation():
+    """Reference values from a separate Python translation of
+    jeongLungTCPmodel.m (MATLAB CERR); MATLAB itself was not run."""
+    for frxSize, numFractions, expected in ((4, 15, 0.856550), (12, 4, 0.896844), (18, 3, 0.946100)):
+        np.testing.assert_allclose(_lung_tcp(frxSize, numFractions), expected, atol=1e-5)
