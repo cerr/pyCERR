@@ -6,8 +6,6 @@
 
 		"structures": {},
 
-		"outputType": {"val": "survival"},
-
 		"gradeGE3RIL": {
 					"weight": 0.402684767716044, "val": null, "desc": {"No": 0, "Yes": 1}
 		},
@@ -28,20 +26,25 @@
 					"weight": -0.0400977732918326, "val": null
 		},
 
-		"timeMonths": {
-					"weight": 0, "val": null,
-					"desc": {"12 months": 12, "24 months": 24, "36 months": 36}
-		},
-
 		"baselineHazard": {
 					"weight": 1,
 					"valByTime": {"12": 0.19173, "24": 0.39846, "36": 0.57935}
 		}
 	},
+	"hyperParameters": {
+
+		"timeMonths": {
+					"desc": {"12 months": 12, "24 months": 24, "36 months": 36}
+		},
+
+		"outputType": {
+					"desc": {"Survival": "survival", "Hazard": "hazard", "Probability": "probability"}
+		}
+	},
 	"function": "coxFn",
 	"notes": [
 		"Multivariable Cox model for overall survival in NSCLC. Predicted survival S(t) is S0(t)^exp(LP).",
-		"baselineHazard (uncentered values) at fixed follow-up times under valByTime, selected by the timeMonths predictor (12, 24 or 36).",
+		"baselineHazard (uncentered values) at fixed follow-up times under valByTime, selected by the timeMonths hyperparameter (12, 24 or 36).",
 		"lnPTVcc is ln(PTV in cc); prescribedDose is in Gy.",
 		"References: Abravan et al., J Thorac Oncol 2020;doi:10.1016/j.jtho.2020.06.008"
 	],

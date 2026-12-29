@@ -615,6 +615,11 @@ class ROEGui(QMainWindow):
             if isinstance(val, dict) and "val" in val:
                 flat.append((key, val))
 
+        # Hyperparameters are declared separately and list their allowed values
+        for key, val in model.get("hyperParameters", {}).items():
+            val.setdefault("val", next(iter(val["desc"].values())))
+            flat.append((key, val))
+
         self.param_table.blockSignals(True)
         self.param_table.setRowCount(len(flat))
 
@@ -659,6 +664,8 @@ class ROEGui(QMainWindow):
         """Update a scalar parameter value in the model dict."""
         if param_name in model.get("parameters", {}):
             model["parameters"][param_name]["val"] = value
+        elif param_name in model.get("hyperParameters", {}):
+            model["hyperParameters"][param_name]["val"] = value
         self._dvh_cache.pop(model.get("name", ""), None)
 
     def _on_param_changed(self, item: QTableWidgetItem):
@@ -893,11 +900,15 @@ class ROEGui(QMainWindow):
         if fn is None:
             raise ValueError(f"Unknown model function: {fn_name}")
 
+        hyper_params = {name: entry["val"] if "val" in entry
+                        else next(iter(entry["desc"].values()))
+                        for name, entry in model.get("hyperParameters", {}).items()}
+
         # Pass single array when only one structure
         if len(corr_bins_list) == 1:
-            result = fn(param_dict, corr_bins_list[0], vols_list[0])
+            result = fn(param_dict, corr_bins_list[0], vols_list[0], hyperParams=hyper_params)
         else:
-            result = fn(param_dict, corr_bins_list, vols_list)
+            result = fn(param_dict, corr_bins_list, vols_list, hyperParams=hyper_params)
 
         return float(result)
 
