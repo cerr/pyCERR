@@ -5,10 +5,10 @@
   	"parameters": 
         	     {
 		       "structures":{
-                            "SCRR":{
+                            "Contralateral SCRR":{
 						            "meanDose":{"weight": 0.008, "val": "meanDose"}
 		                           },
-                            "Parotids-SCRR":{
+                            "Contralateral parotid-SCRR":{
 						            "meanDose":{"weight": 0.00032, "val": "meanDose"}
 		                           },
                             "Submandibular glands":{

@@ -82,6 +82,15 @@ def create_test_dose(model, testDose, testParams, planNum, scanNum, planC):
     return modelCpy, testPlanC
 
 
+def model_hyper_params(model):
+    """Every hyperparameter a model declares: its stored value, or the first
+    allowed value when the file leaves it unset (hyperparameters are not
+    defaulted from the file)."""
+    return {name: entry['val'] if entry.get('val') is not None
+            else next(iter(entry['desc'].values()))
+            for name, entry in model.get('hyperParameters', {}).items()}
+
+
 def run_config(model, testDoses, testFrx, testParams, testType, refVals):
     #testFrxType: fNUmIn, fSizeIn
     #testType: ntpc, fraction_correct
@@ -107,12 +116,15 @@ def run_config(model, testDoses, testFrx, testParams, testType, refVals):
         if testType == 'ntcp':
 
             if testFrxType == 'frxsize':
-                testVal = dosimetric_models.run(modelCpy, testDoseIdx, testPlanC, fSizeIn=testFrx[testNum], mode='test')
+                testVal = dosimetric_models.run(modelCpy, testDoseIdx, testPlanC, fSizeIn=testFrx[testNum],
+                                                hyperParams=model_hyper_params(modelCpy), mode='test')
             elif testFrxType == 'frxnum':
-                testVal = dosimetric_models.run(modelCpy, testDoseIdx, testPlanC, fNumIn=testFrx[testNum], mode='test')
+                testVal = dosimetric_models.run(modelCpy, testDoseIdx, testPlanC, fNumIn=testFrx[testNum],
+                                                hyperParams=model_hyper_params(modelCpy), mode='test')
             else:
                 # No fractionation correction
-                testVal = dosimetric_models.run(modelCpy, testDoseIdx, testPlanC, mode='test')
+                testVal = dosimetric_models.run(modelCpy, testDoseIdx, testPlanC,
+                                                hyperParams=model_hyper_params(modelCpy), mode='test')
 
         elif testType == 'fraction_correct':
 
@@ -334,7 +346,8 @@ def test_run_from_predictors_every_builtin_model():
     import json
     for name in dosimetric_models.listModels():
         with open(dosimetric_models.mapModelToFile(name)) as f:
-            params = json.load(f)['parameters']
+            model = json.load(f)
+        params = model['parameters']
         predictors = {f'{struct} {metric}': 30.0
                       for struct, metrics in params['structures'].items() for metric in metrics}
         # Predictors that accept only certain values declare them in 'desc';
@@ -343,8 +356,17 @@ def test_run_from_predictors_every_builtin_model():
                            for key, entry in params.items()
                            if key != 'structures' and isinstance(entry, dict)
                            and entry.get('val', 0) is None})
-        ntcp = float(dosimetric_models.runFromPredictors(name, predictors))
-        assert 0.0 <= ntcp <= 1.0, name
+        hyperParams = model_hyper_params(model)
+        ntcp, returned = dosimetric_models.runFromPredictors(name, predictors,
+                                                             hyperParams=hyperParams,
+                                                             returnPredictors=True)
+        assert 0.0 <= float(ntcp) <= 1.0, name
+        # The returned dict, split by type, must reproduce the same value
+        again = dosimetric_models.runFromPredictors(
+            name,
+            {key: val for key, val in returned.items() if val['type'] == 'predictor'},
+            hyperParams={key: val for key, val in returned.items() if val['type'] == 'hyperparameter'})
+        np.testing.assert_allclose(again, ntcp, rtol=0, atol=1e-12)
 
 
 def test_lkb_from_supplied_geud():
@@ -357,3 +379,64 @@ def test_lkb_from_supplied_geud():
     np.testing.assert_allclose(atD50, 0.5, atol=1e-12)
     assert dosimetric_models.runFromPredictors(name, {'Rectum gEUD': d50 + 10}) > atD50
     assert dosimetric_models.runFromPredictors(name, {'Rectum gEUD': d50 - 10}) < atD50
+
+
+def test_weekday_treatment_schedule():
+    """One fraction per weekday, for any number of fractions."""
+    for nFrx in range(1, 41):
+        daysV = dosimetric_models.getTreatmentSchedule(nFrx, 'weekday')
+        weekdaysV = [day for day in range(1, 100) if (day - 1) % 7 < 5]
+        np.testing.assert_array_equal(daysV, weekdaysV[:nFrx])
+
+
+def test_primershotopt_treatment_schedule():
+    """The full list of treatment days is returned, not only the first day."""
+    daysV = dosimetric_models.getTreatmentSchedule(5, 'primershotopt')
+    np.testing.assert_array_equal(daysV, [1, 13, 14, 15, 16])
+
+
+def test_lung_bed_with_weekday_schedule():
+    """30 x 2 Gy ends on day 40, so 12 days of repopulation after Tk = 28 days
+    are subtracted from 60 * (1 + 2 / 10) = 72 Gy."""
+    params = {'Tk': {'val': 28}, 'Tp': {'val': 3}, 'alpha': {'val': 0.35},
+              'abRatio': {'val': 10}, 'frxSize': {'val': 2}, 'numFractions': {'val': 30},
+              'treatmentDays': {'val': 'getTreatmentSchedule',
+                                'params': {'scheduleType': 'weekday'}}}
+    bed = dosimetric_models.lungBED(params, None, None)
+    np.testing.assert_allclose(bed, 72 - np.log(2) * 12 / (0.35 * 3))
+
+
+def _lung_tcp(frxSize, numFractions):
+    params = {'TD50': {'val': 62.1}, 'gamma50': {'val': 1.5}, 'TCPlimit': {'val': 0.95},
+              'frxSize': {'val': frxSize}, 'numFractions': {'val': numFractions},
+              'treatmentSchedule': {'val': 'getTreatmentSchedule'}}
+    return dosimetric_models.lungTCP(params, None, None)
+
+
+def test_lung_tcp_conventional_fractionation():
+    """For 2 Gy weekday fractions EQD2 is the physical dose."""
+    for numFractions in (20, 30, 35):
+        expected = 0.95 / (1 + (62.1 / (2 * numFractions)) ** 6)
+        np.testing.assert_allclose(_lung_tcp(2, numFractions), expected, rtol=1e-6)
+
+
+def test_lung_tcp_hypofractionation():
+    """Reference values from CERR (MATLAB) implementation:
+     4 Gy x 15  ->  TCP = 0.856550
+    12 Gy x  4  ->  TCP = 0.896844
+    18 Gy x  3  ->  TCP = 0.946100"""
+
+    # CERR reference values come from:
+    # cases = { 4, 15, [1 2 3 4 5 8 9 10 11 12 15 16 17 18 19]
+    #           12,  4, [1 2 3 4]
+    #           18,  3, [1 2 3] };
+    #for k = 1:size(cases,1)
+    # paramS = struct();
+    # paramS.frxSize.val           = cases{k,1};
+    # paramS.numFractions.val      = cases{k,2};
+    # paramS.treatmentSchedule.val = cases{k,3};
+    # TCP = jeongLungTCPmodel(paramS, [], []);
+    # fprintf('%2d Gy x %2d  ->  TCP = %.6f\n', cases{k,1}, cases{k,2}, TCP);
+    #end
+    for frxSize, numFractions, expected in ((4, 15, 0.856550), (12, 4, 0.896844), (18, 3, 0.946100)):
+        np.testing.assert_allclose(_lung_tcp(frxSize, numFractions), expected, atol=1e-5)

@@ -12,6 +12,12 @@
                         "baselineHazard": { "val": 0.00887, "weight": 1 }
 
 	},
+	"hyperParameters": {
+
+		"outputType": {
+					"desc": {"Probability": "probability", "Survival": "survival", "Hazard": "hazard"}
+		}
+	},
 	"function": "coxFn",
 	"author": "Aditi Iyer (iyera@mskcc.org)",
 	"date_created": "8/12/2025"
